@@ -235,7 +235,7 @@
       var name = r.pick(OM.NAMES), item = r.pick(['a pencil', 'a rubber', 'a lolly', 'a sticker', 'a comic']);
       if (L === 1) { var a = r.int(11, 40), b = r.int(5, 40); return K.int(name + ' buys ' + item + ' for ' + a + 'p and a drink for ' + b + 'p. How much is that altogether?', a + b, { suffix: 'p', hint: 'Add the two prices.', params: { paid: a + b, cost: b, a: a, k: 'tot' }, sol: [a + 'p + ' + b + 'p = ' + (a + b) + 'p.'] }); }
       var paid = L === 2 ? r.pick([20, 50]) : 100, cost = r.int(Math.floor(paid / 3), paid - 3);
-      return K.int(name + ' buys ' + item + ' for ' + cost + 'p and pays with a ' + (paid === 100 ? '£1 coin' : paid + 'p coin') + '. How much change?', paid - cost, { suffix: 'p', hint: 'Count on from ' + cost + 'p to ' + paid + 'p.', params: { paid: paid, cost: cost, k: 'change' }, sol: [(paid === 100 ? '£1 = 100p. ' : '') + paid + ' − ' + cost + ' = ' + (paid - cost) + 'p.'] });
+      return K.int(name + ' buys ' + item + ' that costs ' + cost + 'p. ' + name + ' pays with a ' + (paid === 100 ? '£1 coin' : paid + 'p coin') + '. How much change does ' + name + ' get back?', paid - cost, { suffix: 'p', hint: 'Count up from the price, ' + cost + 'p, to ' + (paid === 100 ? '£1 (100p)' : paid + 'p') + '. The amount you count up is the change.', params: { paid: paid, cost: cost, k: 'change' }, sol: [(paid === 100 ? '£1 = 100p. ' : '') + paid + ' − ' + cost + ' = ' + (paid - cost) + 'p.'] });
     },
     verify: function (q) { var p = q.params, v = q.check.value; if (p.k === 'tot') return v - p.cost === p.a; return v + p.cost === p.paid; } });
 

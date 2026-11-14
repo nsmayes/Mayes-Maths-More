@@ -60,19 +60,21 @@
       { id: 'md', name: 'Beehive Corner', strand: 'Number – multiplication and division', color: '#d2475b', icon: 'array', objectives: [
         o('Y1-MD-01', 'solve one-step problems involving multiplication and division, by calculating the answer using concrete objects, pictorial representations and arrays with the support of the teacher', 'Groups and sharing', ['y1Groups'], ['groups of', 'share', 'equal', 'double', 'array'],
           [{ say: '3 groups of 2 make 6. Count in 2s: 2, 4, 6.', vis: function (V) { return V.array(3, 2); } },
-           { say: 'Share 6 sweets between 2 friends. Each friend gets 3.' }],
+           { say: 'To share fairly, give one to each friend, then go round again until there are none left. Share 6 sweets between 2 friends: each friend gets 3.', vis: function () { return OM.demo.share(6, 2, ['Ava', 'Ben'], '6 shared between 2 is 3 each.'); } },
+           { say: 'Sharing is fair when everyone gets the same. Here 9 counters are shared between 3 friends: 3 each.', vis: function () { return OM.demo.share(9, 3, ['Ava', 'Ben', 'Cara'], '9 shared between 3 is 3 each.'); } }],
           ['Make equal groups.', 'Count in 2s, 5s or 10s.', 'To share, give one at a time.'],
           ['Making groups that are not equal.', 'Counting the groups instead of the things.'])
       ] },
       { id: 'fr', name: 'Picnic Patch', strand: 'Number – fractions', color: '#d9861a', icon: 'pie', objectives: [
         o('Y1-F-01', 'recognise, find and name a half as 1 of 2 equal parts of an object, shape or quantity', 'Halves', ['y1Half'], ['half', 'halves', 'equal parts', 'whole'],
           [{ say: 'A half is 1 of 2 equal parts.', vis: function (V) { return V.splitRect([0.5, 0.5], [0], { w: 160, h: 56 }); } },
-           { say: 'Half of 8 is 4. Share 8 into 2 equal groups.' }],
+           { say: 'To find half of 8, share 8 counters into 2 equal groups, one at a time. Each group is a half. Half of 8 is 4.', vis: function () { return OM.demo.share(8, 2, ['half', 'half'], 'Half of 8 is 4.'); } },
+           { say: 'These are not halves: 5 and 3 are not the same. Halves must be equal.', vis: function (V) { return V.shareGroups(8, [5, 3], ['not a half', 'not a half']); } }],
           ['Split into 2 parts.', 'Check the parts are the same size.', 'One part is a half.'],
           ['Calling a big piece a half.', 'Splitting into 2 parts that are not equal.']),
         o('Y1-F-02', 'recognise, find and name a quarter as 1 of 4 equal parts of an object, shape or quantity', 'Quarters', ['y1Quarter'], ['quarter', 'quarters', 'equal parts', 'four'],
           [{ say: 'A quarter is 1 of 4 equal parts.', vis: function (V) { return V.splitRect([0.25, 0.25, 0.25, 0.25], [0], { w: 200, h: 56 }); } },
-           { say: 'A quarter of 12 is 3. Share 12 into 4 equal groups.' }],
+           { say: 'To find a quarter of 12, share 12 counters into 4 equal groups, one at a time. Each group is a quarter. A quarter of 12 is 3.', vis: function () { return OM.demo.share(12, 4, ['quarter', 'quarter', 'quarter', 'quarter'], 'A quarter of 12 is 3.'); } }],
           ['Split into 4 parts.', 'Check the parts are the same size.', 'One part is a quarter.'],
           ['Thinking a quarter is bigger than a half.', 'Using parts that are not equal.'])
       ] },

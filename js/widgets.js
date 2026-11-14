@@ -125,7 +125,14 @@
         '<p class="small-note">Type the answer digits in the boxes, starting with the ones (right). ' + (op === '−' ? 'Use the small top boxes for exchanges if you like.' : 'Use the small boxes under the line for exchanged digits if you like.') + '</p>';
       var ansCells = Array.prototype.slice.call(box.querySelectorAll('input.ansc'));
       ansCells.forEach(function (c, idx) {
-        c.addEventListener('input', function () { c.value = c.value.replace(/\D/g, '').slice(-1); if (c.value && idx > 0) ansCells[idx - 1].focus(); });
+        // after a digit, on to the next column: leftwards (ones, tens, hundreds) as the method goes, or on to the right
+        // for a child who started at the left; never into a box that already has a digit
+        c.addEventListener('input', function () {
+          c.value = c.value.replace(/\D/g, '').slice(-1); if (!c.value) return;
+          var left = ansCells.slice(0, idx).reverse().filter(function (x) { return !x.value; })[0], right = ansCells.slice(idx + 1).filter(function (x) { return !x.value; })[0];
+          var startedLeft = idx < ansCells.length - 1 && !ansCells[ansCells.length - 1].value;
+          var next = startedLeft ? right || left : left || right; if (next) next.focus();
+        });
         c.addEventListener('keydown', function (e) { if (e.key === 'Backspace' && !c.value && idx < ansCells.length - 1) { ansCells[idx + 1].focus(); } });
       });
       box.querySelectorAll('input.exchc, input.carryc').forEach(function (c) { c.addEventListener('input', function () { c.value = c.value.replace(/\D/g, '').slice(-2); }); });
@@ -154,6 +161,7 @@
       box.querySelector('.clear').onclick = function () { on = {}; box.querySelectorAll('.cell.on').forEach(function (c) { c.classList.remove('on'); }); };
       ctl.get = function () { return Object.keys(on); };
     }
+    else if (W.custom && W.custom[t]) { W.custom[t](box, I, q, ctl, opts); if (ctl.reveal) box.mpReveal = ctl.reveal; }
     else if (t === 'order') {
       var picked = [];
       box.innerHTML = '<div class="order-src">' + I.items.map(function (it) { return '<button type="button" class="choice" data-v="' + OM.esc(it.value) + '">' + it.label + '</button>'; }).join('') + '</div>' +
@@ -244,6 +252,9 @@
       case 'coord': return '(' + OM.esc(r.x || '?') + ', ' + OM.esc(r.y || '?') + ')';
       case 'column': return OM.esc(r.answer || '') || '<em>no answer</em>';
       case 'tapgrid': return r.length + ' square' + (r.length === 1 ? '' : 's') + ' shaded';
+      case 'clock': return typeof r === 'number' ? 'the clock set to ' + OM.time12(r, false) : '<em>no answer</em>';
+      case 'coins': return r.length ? r.map(function (p) { return p >= 100 ? '£' + p / 100 : p + 'p'; }).join(' + ') + ' = ' + r.reduce(function (s, x) { return s + x; }, 0) + 'p' : '<em>no coins</em>';
+      case 'chart': return I.cats.map(function (c, i) { return c + ' ' + r[i]; }).join(', ');
       case 'order': return r.length ? r.map(function (v) { var it = I.items.filter(function (x) { return x.value === v; })[0]; return it ? it.label : v; }).join(', ') : '<em>no answer</em>';
       case 'working': return (r.lines || []).filter(function (l) { return l.trim(); }).map(OM.esc).join('<br>') + (r.answer ? '<br><b>Answer: ' + OM.esc(r.answer) + '</b>' : '<br><em>no final answer</em>');
       case 'steps': var ls = (r.lines || []).filter(function (l) { return String(l).trim(); }); return (ls.length ? '<span class="wshow">' + ls.map(function (l, i) { return '<span>' + (i + 1) + '. ' + OM.esc(l) + '</span>'; }).join('') + '</span>' : '<em>no working</em>') + '<br><b>Answer:</b> ' + W.describe({ input: I.final }, r.answer);

@@ -122,8 +122,10 @@
     make: function (r, L) {
       if (L === 1) { var g = r.int(2, 5), e = r.pick([2, 5, 10]); return K.int('There are ' + g + ' groups of ' + e + '. How many altogether?', g * e, { visual: V.array(g, e), hint: 'Count in ' + e + 's.', params: { g: g, e: e, k: 'groups' }, sol: ['Count in ' + e + 's ' + g + ' times: ' + g * e + '.'] }); }
       if (L === 2) { var n = r.int(1, 10); return K.int('What is <b>double ' + n + '</b>?', 2 * n, { visual: V.dots(2 * n, { perRow: n }), hint: 'Double means two lots of the same number.', params: { n: n, k: 'double' }, sol: ['Double ' + n + ' is ' + n + ' + ' + n + ' = ' + 2 * n + '.'] }); }
-      var people = r.pick([2, 5, 10]), each = r.int(2, people === 10 ? 5 : 10), tot = people * each;
-      return K.int(tot + ' sweets are shared equally between ' + people + ' children. How many does each child get?', each, { hint: 'Share them out one at a time.', params: { tot: tot, p: people, k: 'share' }, sol: [tot + ' shared between ' + people + ' is ' + each + ' each.'] });
+      // sharing up to 20 things between 2 to 5 children, with counters to share out on the plates
+      var people = r.pick([2, 3, 4, 5]), each = r.int(2, Math.floor(20 / people)), tot = people * each, thing = r.pick(['sweets', 'stickers', 'apples', 'marbles', 'biscuits']), kids = ['Ava', 'Ben', 'Cara', 'Dan', 'Ella'].slice(0, people);
+      return K.int(tot + ' ' + thing + ' are shared equally between ' + people + ' children. How many does each child get?', each, { hint: 'Share the counters out one at a time: one to each child, then go round again.', params: { tot: tot, p: people, k: 'share' },
+        visual: V.shareMat({ total: tot, groups: people, names: kids, unit: 'child' }), shown: V.shareGroups(tot, kids.map(function () { return each; }), kids), sol: [tot + ' shared between ' + people + ' is ' + each + ' each.'] });
     },
     verify: function (q) { var p = q.params, v = q.check.value, s = 0, i; if (p.k === 'groups') { for (i = 0; i < p.g; i++) s += p.e; return s === v; } if (p.k === 'double') return v - p.n === p.n; for (i = 0; i < p.p; i++) s += v; return s === p.tot; } });
 
@@ -138,7 +140,10 @@
           return K.choice('Pip shares a ' + food + ' fairly. Which picture shows <b>one ' + word + '</b> shaded?', r.shuffle(['eq', 'un1', 'un2']).map(function (k) { return { value: k, label: pics[k] }; }), 'eq', { hint: 'A ' + word + ' is 1 of ' + d + ' <b>equal</b> parts.', params: { d: d, k: 'pic', food: food }, sol: ['The ' + word + ' must be 1 of ' + d + ' equal parts.'] });
         }
         var n = d * r.int(L === 2 ? 1 : d === 2 ? 6 : 3, L === 2 ? (d === 2 ? 10 : 5) : d === 2 ? 20 : 10);
-        return K.int('What is <b>a ' + word + ' of ' + n + '</b>?', n / d, { visual: n <= 20 ? V.dots(n, { perRow: n / d }) : '', hint: 'Share ' + n + ' into ' + d + ' equal groups.', params: { n: n, d: d, k: 'qty' }, sol: [n + ' shared into ' + d + ' equal groups is ' + n / d + ' in each.'] });
+        // up to 20, the child shares counters into the equal groups themselves; the worked answer shows them shared
+        var parts = []; for (var j = 0; j < d; j++) parts.push(word);
+        return K.int('What is <b>a ' + word + ' of ' + n + '</b>?', n / d, { visual: n <= 20 ? V.shareMat({ total: n, groups: d, kind: word, names: parts }) : '', shown: n <= 20 ? V.shareGroups(n, parts.map(function () { return n / d; }), parts) : '',
+          hint: 'Share ' + n + ' counters into ' + d + ' equal groups, one at a time.', params: { n: n, d: d, k: 'qty' }, sol: [n + ' shared into ' + d + ' equal groups is ' + n / d + ' in each.'] });
       },
       verify: function (q) { var p = q.params; if (p.k === 'pic') return q.check.value === 'eq'; var s = 0; for (var i = 0; i < p.d; i++) s += q.check.value; return s === p.n; } });
   }

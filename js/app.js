@@ -184,6 +184,10 @@
       if (a === 'say') {
         if (t.classList.contains('playing')) return OM.stopSpeaking();
         if (!OM.soundOn()) return toast('Sound is off. Tap the speaker button at the top to turn it on.');
+        if (t.hasAttribute('data-say-from')) { // a tool's message changes as the child works: read what it says now
+          var holder = t.closest('.nl-foot, .mp-sayrow'), msg = holder && holder.querySelector('.nl-status');
+          t.setAttribute('data-say', OM.speakable(msg ? msg.textContent : ''));
+        }
         return OM.say(t.getAttribute('data-say') || (t.closest('[data-speak]') || {}).innerHTML || '', { force: true });
       }
       if (acts && acts[a]) acts[a](t.getAttribute('data-arg'), t, e);
@@ -657,11 +661,12 @@
       if (!q) { st.n--; st.total = st.n; return summary(); }
       draw();
     }
+    var y1 = false; // Year 1 questions get read-aloud buttons on the hint, the feedback and the tools' messages
     function tally() { return '<span>' + I('feather', { size: 18 }) + st.feathers + ' this round</span><span>' + I('check', { size: 18, stroke: 2.6 }) + st.right + ' right</span>'; }
     function draw() {
-      var o = OM.objectiveIndex[objId];
+      var o = OM.objectiveIndex[objId]; y1 = o.year === 1;
       mount(header(mix ? 'Daily mix' : 'Practise: ' + o.title, { color: regionOf(o.id).color }) + '<main class="practice">' +
-        '<div class="qcard card"><div class="qmeta"><span class="lvl l' + q.level + '">' + LV(q.level, null, o.tier) + '</span><span>Question ' + st.n + ' of ' + st.total + '</span>' +
+        '<div class="qcard card' + (o.year === 1 ? ' y1' : '') + '"><div class="qmeta"><span class="lvl l' + q.level + '">' + LV(q.level, null, o.tier) + '</span><span>Question ' + st.n + ' of ' + st.total + '</span>' +
         (mix ? '<span class="muted">' + o.title + '</span>' : '') + (q.calc ? '<span class="calcbadge">' + I('calc', { size: 16 }) + 'Calculator allowed</span>' : '') + '<span class="marks">' + q.marks + ' mark' + (q.marks > 1 ? 's' : '') + '</span></div>' +
         '<div class="qprompt" data-speak><div class="qtext">' + q.prompt + '</div>' + speakBtn(q.prompt) + '</div>' + (q.visual ? '<div class="vis-wrap">' + q.visual + '</div>' : '') +
         '<div class="qinput" id="qin"></div>' +
@@ -712,27 +717,27 @@
           var partial = res.score > 0 ? '<b>' + res.score + ' mark out of ' + res.max + '.</b> ' : '';
           if (attempt === 1 && !revealed) {
             attempt = 2;
-            fb.innerHTML = '<div class="fb try"><p class="fbh">' + I('refresh', { size: 22 }) + 'Not quite. Have another go.</p>' + partial + '<ul>' + res.notes.map(function (n) { return '<li>' + n + '</li>'; }).join('') + '<li><b>Hint:</b> ' + T(q.hint) + '</li></ul></div>';
+            fb.innerHTML = '<div class="fb try"><p class="fbh">' + I('refresh', { size: 22 }) + 'Not quite. Have another go.</p>' + partial + '<ul>' + res.notes.map(function (n) { return '<li>' + n + '</li>'; }).join('') + '<li><b>Hint:</b> ' + T(q.hint) + '</li></ul>' + (y1 ? '<div class="fbsay">' + speakBtn('Not quite. Have another go. ' + res.notes.join(' ') + ' Hint: ' + T(q.hint)) + '</div>' : '') + '</div>';
             say('Mistakes help us learn. Try again!', 'think');
             OM.autoSay('Not quite. ' + q.hint);
           } else {
             ctl.disable(); doc.getElementById('checkBtn').disabled = true;
-            fb.innerHTML = '<div class="fb bad"><div class="fbtop"><p class="fbh">The answer is ' + q.answerText + '.</p>' + '<button class="btn big nextbtn" data-act="next">Next' + I('next', { size: 22, stroke: 2.5 }) + '</button>' + '</div>' + partial + (res.notes.length ? '<ul>' + res.notes.map(function (n) { return '<li>' + n + '</li>'; }).join('') + '</ul>' : '') + '</div>' + solutionHTML() + schemeBox(res);
+            fb.innerHTML = '<div class="fb bad"><div class="fbtop"><p class="fbh">The answer is ' + q.answerText + '.' + (y1 ? ' ' + speakBtn('The answer is ' + q.answerText + '. ' + res.notes.join(' ')) : '') + '</p>' + '<button class="btn big nextbtn" data-act="next">Next' + I('next', { size: 22, stroke: 2.5 }) + '</button>' + '</div>' + partial + (res.notes.length ? '<ul>' + res.notes.map(function (n) { return '<li>' + n + '</li>'; }).join('') + '</ul>' : '') + '</div>' + solutionHTML() + schemeBox(res);
             showNext();
             say('Let’s look at it together. Next time it will be easier!', 'think');
-            var wrongLine = doc.querySelector('.qcard .nltap'); if (wrongLine) OM.nlPlay(wrongLine);
+            var card = doc.querySelector('.qcard'); if (card) OM.playVisual(card);
           }
         }
       },
-      hint: function () { var fb = doc.getElementById('fb'); if (!fb.querySelector('.hintbox')) fb.insertAdjacentHTML('afterbegin', '<div class="hintbox">' + I('bulb', { size: 22 }) + '<span>' + T(q.hint) + '</span></div>'); OM.say(q.hint); },
+      hint: function () { var fb = doc.getElementById('fb'); if (!fb.querySelector('.hintbox')) fb.insertAdjacentHTML('afterbegin', '<div class="hintbox">' + I('bulb', { size: 22 }) + '<span>' + T(q.hint) + '</span>' + (y1 ? speakBtn(T(q.hint)) : '') + '</div>'); OM.say(q.hint); },
       how: function () {
         if (!revealed && attempt === 1) S.record(p, objId, q.level, false);
         revealed = true;
         var fb = doc.getElementById('fb');
         var addSolution = function () { if (doc.getElementById('fb') === fb && !fb.querySelector('.solution')) fb.insertAdjacentHTML('beforeend', solutionHTML() + '<p class="muted">Now try answering it yourself.</p>'); };
         // on a number line, count it out first, then give the written answer
-        var jumpLine = doc.querySelector('.qcard .nltap');
-        if (jumpLine) { jumpLine.scrollIntoView({ block: 'nearest' }); OM.nlPlay(jumpLine, addSolution); } else addSolution();
+        var card = doc.querySelector('.qcard');
+        if (!card || !OM.playVisual(card, addSolution, q)) addSolution();
       },
       next: function () { next(); },
       report: function () { S.report({ date: Date.now(), profile: p.name, gen: q.gen, level: q.level, seed: q.seed, objective: q.objective, prompt: OM.speakable(q.prompt), response: JSON.stringify(ctl.get()) }); toast('Thanks! A grown-up can check this question in the grown-ups’ area.'); },
@@ -781,7 +786,7 @@
     function save() { if (ctl) resps[i] = ctl.get(); }
     function draw() {
       var q = qs[i];
-      mount(header(title) + '<main class="practice test"><div class="qcard card"><div class="qmeta"><span>Question ' + (i + 1) + ' of ' + qs.length + '</span>' + (paperCalc || q.calc ? '<span class="calcbadge">' + I('calc', { size: 16 }) + 'Calculator allowed</span>' : '') + '<span class="marks">' + q.marks + ' mark' + (q.marks > 1 ? 's' : '') + '</span>' +
+      mount(header(title) + '<main class="practice test"><div class="qcard card' + ((OM.objectiveIndex[q.objective] || {}).year === 1 ? ' y1' : '') + '"><div class="qmeta"><span>Question ' + (i + 1) + ' of ' + qs.length + '</span>' + (paperCalc || q.calc ? '<span class="calcbadge">' + I('calc', { size: 16 }) + 'Calculator allowed</span>' : '') + '<span class="marks">' + q.marks + ' mark' + (q.marks > 1 ? 's' : '') + '</span>' +
         (endAt ? '<span class="clock">' + I('timer', { size: 20 }) + '<b id="clock"></b></span>' : '') + '</div><div class="progressbar"><span style="width:' + Math.round(100 * i / qs.length) + '%"></span></div>' +
         '<div class="qprompt" data-speak><div class="qtext">' + q.prompt + '</div>' + speakBtn(q.prompt) + '</div>' + (q.visual ? '<div class="vis-wrap">' + q.visual + '</div>' : '') +
         '<div class="qinput" id="qin"></div><div class="row"><button class="btn big" data-act="next">' + (i === qs.length - 1 ? 'Finish' : 'Next') + I(i === qs.length - 1 ? 'check' : 'next', { size: 22, stroke: 2.5 }) + '</button></div>' +

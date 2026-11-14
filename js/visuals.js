@@ -3,6 +3,8 @@
   'use strict';
   var OM = G.OM;
   var V = OM.V = {};
+  // a small read-aloud button for a tool's message: it reads whatever the message says when tapped (shown on Year 1 questions)
+  OM.sayStatusBtn = function () { return '<button type="button" class="speak mini say-status" data-act="say" data-say-from="status" aria-label="Read this aloud" title="Read this aloud">' + (OM.icon ? OM.icon('playf', { size: 18 }) : '') + '</button>'; };
   var C = V.colors = { ink: '#2d2a26', soft: '#7a6f63', grid: '#d9cfbf', leaf: '#4f9d5d', leafLight: '#cfe8c9', amber: '#f2a33a',
     amberLight: '#fde3b6', berry: '#d9534f', berryLight: '#f6c9c7', sky: '#3d7bd9', skyLight: '#cfe0fa', plum: '#8a5bb8', plumLight: '#e3d4f2', paper: '#fffdf7' };
   var PV_COLORS = { 'Th': C.plum, 'H': C.berry, 'T': C.sky, 'O': C.leaf, 't': C.amber, 'h': '#c27c2c' };
@@ -81,7 +83,7 @@
     return '<div class="nltap" data-min="' + o.min + '" data-x0="' + pad + '" data-gap="' + gap + '" data-y="' + y + '" data-from="' + o.from + '" data-to="' + o.to + '" data-kind="' + (o.kind || 'count') + '">' +
       // long lines keep finger-sized numbers on a phone and scroll sideways instead of shrinking
       '<div class="nl-scroll" style="--nlw:' + (n > 10 ? n * 28 + 56 : 0) + 'px">' + svg(W, H, b + '<g class="nl-hops"></g><g class="nl-marks"></g>' + hits) + '</div>' +
-      '<div class="nl-foot"><p class="nl-status">Tap the number you start on, then tap to make your jumps.</p>' +
+      '<div class="nl-foot"><div class="mp-sayrow">' + OM.sayStatusBtn() + '<p class="nl-status">Tap the number you start on, then tap to make your jumps.</p></div>' +
       '<span class="nl-tools"><button type="button" class="link nl-undo" hidden>Undo</button><button type="button" class="link nl-clear" hidden>Start again</button></span></div></div>';
   };
   function nlParts(root) {
@@ -151,6 +153,174 @@
     });
     document.addEventListener('keydown', function (e) {
       if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.classList && e.target.classList.contains('nl-hit')) { e.preventDefault(); nlTap(e.target); }
+    });
+  }
+
+  // ---------- Counters shared onto plates (Year 1 sharing, halves and quarters) ----------
+  // A pile of counters at the top and a row of plates underneath. counts[g] is how many are on plate g; the rest are in the pile.
+  var SM = { r: 9, step: 23, per: 5, pw: 132, gap: 16, pad: 14 };
+  function counterDisc(x, y, cls) { return '<g class="sm-c' + (cls ? ' ' + cls : '') + '"><circle cx="' + x + '" cy="' + y + '" r="' + SM.r + '" fill="#ffc94a" stroke="#b8860b" stroke-width="2"/><circle cx="' + (x - 2.5) + '" cy="' + (y - 2.5) + '" r="3" fill="#fff" opacity=".55"/></g>'; }
+  function smPicture(total, counts, names, o) {
+    o = o || {};
+    // up to 3 plates in a row, so they stay big enough to tap on a phone (4 plates: 2 and 2; 5 plates: 3 and 2)
+    var groups = counts.length, cols = groups <= 3 ? groups : groups === 4 ? 2 : 3, placed = counts.reduce(function (s, n) { return s + n; }, 0), left = total - placed, W = SM.pad * 2 + Math.max(cols * SM.pw + (cols - 1) * SM.gap, 10 * SM.step + 20), b = '';
+    // the pile, in rows of 10
+    var pileRows = Math.max(1, Math.ceil(total / 10)), pileH = 34 + pileRows * SM.step;
+    b += '<rect class="sm-pilebox" x="' + SM.pad + '" y="6" width="' + (W - SM.pad * 2) + '" height="' + (pileH - 4) + '" fill="#f6efe0" stroke="#e2d6bd" stroke-width="1.5" rx="14"/>';
+    b += t(SM.pad + 12, 22, o.pileWord || 'To share', { size: 13, anchor: 'start', fill: C.soft, weight: 'bold' });
+    var inRow = Math.min(10, total), x0 = W / 2 - (inRow - 1) * SM.step / 2;
+    for (var i = 0; i < left; i++) b += counterDisc(x0 + (i % 10) * SM.step, 44 + Math.floor(i / 10) * SM.step, 'sm-pile');
+    // the pile is a picture of its own, so a finger can pick up a counter without the page scrolling
+    var pilePic = svg(W, pileH + 4, b); b = '';
+    // the plates: tall enough for the most on any plate (and for a fair share), in rows of 5
+    var most = Math.max(Math.ceil(total / groups), counts.reduce(function (m, n) { return Math.max(m, n); }, 0)), rows = Math.max(2, Math.ceil(most / SM.per)), ph = 20 + rows * SM.step, py0 = 10, hits = '';
+    var rowW = function (r) { var inRow = Math.min(cols, groups - r * cols); return inRow * SM.pw + (inRow - 1) * SM.gap; }, rowsOfPlates = Math.ceil(groups / cols), band = ph + 58;
+    counts.forEach(function (n, g) {
+      var row = Math.floor(g / cols), px = W / 2 - rowW(row) / 2 + (g % cols) * (SM.pw + SM.gap), mid = px + SM.pw / 2, cx0 = mid - (SM.per - 1) * SM.step / 2, py = py0 + row * band;
+      b += rect(px, py, SM.pw, ph, { fill: o.plate || '#ffffff', stroke: g === o.glow ? C.leaf : '#b9c9c4', w: g === o.glow ? 3.5 : 2.5, rx: 22 });
+      for (var k = 0; k < n; k++) b += counterDisc(cx0 + (k % SM.per) * SM.step, py + 20 + Math.floor(k / SM.per) * SM.step, o.fresh && o.fresh[0] === g && o.fresh[1] === k ? 'sm-new' : '');
+      b += t(mid, py + ph + 20, names[g], { size: 15, weight: 'bold', fill: C.ink });
+      if (n) b += t(mid, py + ph + 40, String(n), { size: 17, weight: 'bold', fill: C.leaf });
+      hits += '<rect class="sm-hit" data-g="' + g + '" x="' + px + '" y="' + py + '" width="' + SM.pw + '" height="' + (ph + 44) + '" tabindex="0" role="button" aria-label="Give ' + names[g] + ' a counter (' + n + ' now)"/>';
+    });
+    return '<div class="sm-pilepic">' + pilePic + '</div><div class="sm-platepic">' + svg(W, py0 + (rowsOfPlates - 1) * band + ph + 50, b + (o.static ? '' : hits)) + '</div>';
+  }
+  // a finished share (or an unfair one) as a still picture, for lessons and worked answers
+  V.shareGroups = function (total, counts, names, o) { return smPicture(total, counts, names, Object.assign({ static: true }, o || {})); };
+  // the child shares the counters themselves: tap a plate to give it the next counter from the pile
+  V.shareMat = function (o) {
+    var counts = []; for (var g = 0; g < o.groups; g++) counts.push(0);
+    return '<div class="sharemat" data-total="' + o.total + '" data-groups="' + o.groups + '" data-kind="' + (o.kind || 'share') + '" data-unit="' + (o.unit || (o.kind === 'half' || o.kind === 'quarter' ? o.kind : 'plate')) + '" data-names="' + o.names.join('|') + '">' +
+      '<div class="sm-pic">' + smPicture(o.total, counts, o.names) + '</div>' +
+      '<div class="nl-foot"><div class="mp-sayrow">' + OM.sayStatusBtn() + '<p class="nl-status sm-status">Tap a plate, or drag a counter onto it.</p></div>' +
+      '<span class="nl-tools"><button type="button" class="link sm-undo" hidden>Undo</button><button type="button" class="link sm-clear" hidden>Start again</button></span></div></div>';
+  };
+  function smState(root) {
+    var d = root.dataset, names = d.names.split('|');
+    if (!root.smMoves) root.smMoves = [];
+    var counts = names.map(function () { return 0; }); root.smMoves.forEach(function (g) { counts[g]++; });
+    return { total: +d.total, names: names, counts: counts, kind: d.kind, unit: d.unit || 'plate', left: +d.total - root.smMoves.length };
+  }
+  function smWords(st) {
+    var each = st.counts[0], fair = st.counts.every(function (n) { return n === each; }), unit = st.unit;
+    if (!st.left) return fair ? 'All shared! Each ' + unit + ' has ' + each + '. That is fair.' : 'All shared, but it is not fair yet: ' + st.counts.join(', ') + '. Use Undo to try again.';
+    return st.left + ' left to share. ' + (st.counts.some(function (n) { return n; }) ? 'Keep giving one at a time.' : 'Tap a plate, or drag a counter onto it.');
+  }
+  function smDraw(root, glow, fresh) {
+    var st = smState(root);
+    root.querySelector('.sm-pic').innerHTML = smPicture(st.total, st.counts, st.names, { glow: glow, fresh: fresh });
+    root.querySelector('.sm-status').textContent = smWords(st);
+    var any = root.smMoves.length > 0; root.querySelector('.sm-undo').hidden = !any || root.classList.contains('sm-busy'); root.querySelector('.sm-clear').hidden = !any || root.classList.contains('sm-busy');
+    return st;
+  }
+  // a counter moved by dragging: from 'pile' or a plate number, to a plate number or 'pile'
+  function smMove(root, from, to) {
+    if (from === to) return false;
+    var moves = root.smMoves || (root.smMoves = []);
+    if (from !== 'pile') { var at = moves.lastIndexOf(from); if (at < 0) return false; moves.splice(at, 1); }
+    else if (smState(root).left <= 0) return false;
+    if (to !== 'pile') moves.push(to);
+    var st = smDraw(root, to === 'pile' ? null : to, to === 'pile' ? null : [to, smState(root).counts[to] - 1]);
+    if (OM.sfx && OM.sfx.tap) OM.sfx.tap();
+    return st;
+  }
+  // "Show me how": put every counter back, then deal them out one at a time, round and round
+  OM.smPlay = function (root, done) {
+    var st = smState(root), groups = st.names.length, token = {}, k = 0, wait = st.total <= 12 ? 700 : 480, unit = st.unit;
+    root.smPlaying = token; root.smMoves = []; root.classList.add('sm-busy'); smDraw(root);
+    var intro = 'Share ' + st.total + ' into ' + groups + ' equal groups. Give one to each ' + unit + ', then go round again.';
+    root.querySelector('.sm-status').textContent = intro; if (OM.say && st.total <= 12) OM.say(intro);
+    function step() {
+      if (root.smPlaying !== token || !root.isConnected) return;
+      if (k >= st.total) {
+        root.classList.remove('sm-busy'); smDraw(root);
+        var each = st.total / groups;
+        root.querySelector('.sm-status').textContent = st.kind === 'half' ? 'Each half has ' + each + '. Half of ' + st.total + ' is ' + each + '.' : st.kind === 'quarter' ? 'Each quarter has ' + each + '. A quarter of ' + st.total + ' is ' + each + '.' : st.total + ' shared between ' + groups + ' is ' + each + ' each.';
+        root.smPlaying = null; if (done) done(); return;
+      }
+      var g = k % groups; root.smMoves.push(g); smDraw(root, g, [g, Math.floor(k / groups)]); k++;
+      if (g === groups - 1) { root.querySelector('.sm-status').textContent = Math.floor(k / groups) + ' each so far' + (k < st.total ? ', ' + (st.total - k) + ' left.' : '.'); }
+      setTimeout(step, wait);
+    }
+    setTimeout(step, st.total <= 12 ? 1600 : 900);
+  };
+  // any interactive picture in a question that "Show me how" can play
+  OM.playVisual = function (scope, done) {
+    var nl = scope.querySelector('.nltap'), sm = scope.querySelector('.sharemat'), el = nl || sm;
+    if (!el) return false;
+    el.scrollIntoView({ block: 'nearest' });
+    if (nl) OM.nlPlay(nl, done); else OM.smPlay(sm, done);
+    return true;
+  };
+  if (typeof document !== 'undefined') {
+    var drag = null;
+    var dropAt = function (root, x, y) {
+      var el = document.elementFromPoint(x, y); if (!el || !root.contains(el)) return null;
+      var plate = el.closest('.sm-hit'); if (plate) return +plate.getAttribute('data-g');
+      return el.closest('.sm-pilebox, .sm-pile') ? 'pile' : null;
+    };
+    var overPlate = function (root, g) { [].forEach.call(root.querySelectorAll('.sm-hit'), function (h) { h.classList.toggle('sm-over', +h.getAttribute('data-g') === g); }); };
+    document.addEventListener('pointerdown', function (e) {
+      if (e.button > 0) return;
+      var el = e.target; if (!el || !el.closest) return;
+      var root = el.closest('.sharemat'); if (!root || root.classList.contains('sm-busy')) return;
+      var from = el.closest('.sm-pile') ? 'pile' : el.closest('.sm-hit') ? +el.closest('.sm-hit').getAttribute('data-g') : null;
+      if (from === null) return;
+      if (from !== 'pile' && !smState(root).counts[from]) return; // an empty plate: nothing to pick up, but a tap still adds one
+      var disc = from === 'pile' ? el.closest('.sm-pile').querySelector('circle') : root.querySelector('.sm-hit[data-g="' + from + '"]');
+      var size = from === 'pile' ? disc.getBoundingClientRect().width : (root.querySelector('.sm-c circle') || disc).getBoundingClientRect().width;
+      drag = { root: root, from: from, x: e.clientX, y: e.clientY, size: Math.max(18, size), moved: false, src: from === 'pile' ? el.closest('.sm-pile') : null, id: e.pointerId };
+      if (from === 'pile') e.preventDefault();
+    });
+    document.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved) {
+        if (dx * dx + dy * dy < 64) return;
+        drag.moved = true;
+        drag.ghost = document.createElement('div'); drag.ghost.className = 'sm-ghost'; drag.ghost.style.width = drag.ghost.style.height = drag.size + 'px';
+        document.body.appendChild(drag.ghost);
+        if (drag.src) drag.src.style.opacity = '.25';
+        drag.root.classList.add('sm-dragging');
+      }
+      e.preventDefault();
+      drag.ghost.style.transform = 'translate(' + (e.clientX - drag.size / 2) + 'px,' + (e.clientY - drag.size / 2) + 'px)';
+      var to = dropAt(drag.root, e.clientX, e.clientY); overPlate(drag.root, typeof to === 'number' ? to : -1);
+    }, { passive: false });
+    var endDrag = function (e, cancelled) {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      var d = drag; drag = null;
+      if (!d.moved) return; // a tap: the click handler deals with it
+      d.root.smJustDragged = true; setTimeout(function () { d.root.smJustDragged = false; }, 50);
+      if (d.ghost) d.ghost.remove(); if (d.src) d.src.style.opacity = '';
+      d.root.classList.remove('sm-dragging'); overPlate(d.root, -1);
+      var to = cancelled ? null : dropAt(d.root, e.clientX, e.clientY);
+      if (to !== null && to !== d.from) smMove(d.root, d.from, to);
+    };
+    document.addEventListener('pointerup', function (e) { endDrag(e, false); });
+    document.addEventListener('pointercancel', function (e) { endDrag(e, true); });
+    var smTap = function (hit) {
+      var root = hit.closest('.sharemat'); if (!root || root.classList.contains('sm-busy')) return;
+      var st = smState(root); if (!st.left) { root.querySelector('.sm-status').textContent = 'There are no counters left. Use Undo to move one back.'; return; }
+      var g = +hit.getAttribute('data-g'); root.smMoves.push(g); smDraw(root, null, [g, st.counts[g]]);
+      if (OM.sfx && OM.sfx.tap) OM.sfx.tap();
+      var again = root.querySelector('.sm-hit[data-g="' + g + '"]'); if (again && hit === doc_active) again.focus();
+    };
+    var doc_active = null;
+    document.addEventListener('click', function (e) {
+      var el = e.target; if (!el || !el.closest) return;
+      var hit = el.closest('.sm-hit'); if (hit) { var r0 = hit.closest('.sharemat'); if (r0 && r0.smJustDragged) return; return smTap(hit); }
+      var undo = el.closest('.sm-undo'), clear = el.closest('.sm-clear'), root = (undo || clear) && (undo || clear).closest('.sharemat');
+      if (!root || root.classList.contains('sm-busy')) return;
+      e.preventDefault();
+      if (undo) root.smMoves.pop(); else root.smMoves = [];
+      smDraw(root);
+    });
+    document.addEventListener('keydown', function (e) {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.classList && e.target.classList.contains('sm-hit')) {
+        e.preventDefault(); var g = e.target.getAttribute('data-g'), root = e.target.closest('.sharemat'); smTap(e.target);
+        var again = root && root.querySelector('.sm-hit[data-g="' + g + '"]'); if (again) again.focus();
+      }
     });
   }
 

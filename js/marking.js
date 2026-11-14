@@ -161,6 +161,19 @@
     return result(t.h >= 1 && t.h <= 12 && (t.h % 12) * 60 + t.m === c.mins % 720, 1);
   };
 
+  // hands-on answers (js/manipulatives.js): a clock set by hand, coins put in a purse, a chart built by hand
+  K.clock = function (c, r) {
+    var ok = typeof r === 'number' && ((r % 720) + 720) % 720 === c.mins % 720;
+    return result(ok, 1, ok || typeof r !== 'number' ? [] : [(r % 60) !== (c.mins % 60) ? 'Check the long hand: it shows the minutes.' : 'The minutes are right. Check the short hand: it shows the hour.']);
+  };
+  K.coins = function (c, r) {
+    var list = r || [], sum = list.reduce(function (s, x) { return s + x; }, 0), ok = sum === c.target && (!c.count || list.length === c.count);
+    return result(ok, 1, ok ? [] : sum !== c.target ? ['Your coins make ' + sum + 'p, not ' + c.target + 'p.'] : ['The total is right, but use exactly ' + c.count + ' coins.']);
+  };
+  K.chart = function (c, r) {
+    var list = r || [], wrong = c.values.filter(function (v, i) { return list[i] !== v; }).length;
+    return result(!wrong, 1, wrong ? [(wrong === c.values.length ? 'None of them match' : wrong === 1 ? 'One of them does not match' : wrong + ' of them do not match') + ' the table yet. Check each one against the table.'] : []);
+  };
   K.cells = function (c, r) {
     var got = (r || []).slice().sort().join('|'), want = c.cells.slice().sort().join('|');
     return result(got === want, 1, got === want ? [] : ['Check every square: each shaded square needs a partner the same distance from the mirror line on the other side.']);
@@ -338,6 +351,9 @@
       case 'time': return c.format === '24' ? OM.time24(c.mins) : OM.time12(c.mins, c.format === '12');
       case 'cells': return c.cells.slice();
       case 'cellsRule': return c.example.slice();
+      case 'clock': return c.mins;
+      case 'coins': return c.example.slice();
+      case 'chart': return c.values.slice();
       case 'order': return c.order.slice();
       case 'multi': return c.parts.map(OM.canonicalResponse);
       case 'working': return { lines: c.exampleLines || [], answer: OM.canonicalResponse(c.final) };
@@ -357,6 +373,9 @@
       case 'time': return OM.time24((c.mins + 5) % 1440);
       case 'cells': return c.cells.slice(1);
       case 'cellsRule': return c.example.slice(1);
+      case 'clock': return (c.mins + 60) % 720;
+      case 'coins': return c.example.slice(1);
+      case 'chart': return c.values.map(function (v, i) { return i ? v : v + 1; });
       case 'order': return c.order.slice().reverse();
       case 'multi': var r = c.parts.map(OM.canonicalResponse); r[0] = OM.wrongResponse(c.parts[0]); return r;
       case 'working': return { lines: [], answer: OM.wrongResponse(c.final) };
@@ -376,6 +395,9 @@
       case 'time': return c.format === '24' ? OM.time24(c.mins) : OM.time12(c.mins, c.format === '12');
       case 'cells': return 'the completed shape shown in the solution';
       case 'cellsRule': return 'any correct shape';
+      case 'clock': return c.words || OM.time12(c.mins, false);
+      case 'coins': return 'coins that make ' + c.target + 'p';
+      case 'chart': return c.values.join(', ');
       case 'order': return (c.labels || c.order).join(', ');
       case 'multi': return c.parts.map(OM.answerTextFor).join('; ');
       case 'working': return OM.answerTextFor(c.final);

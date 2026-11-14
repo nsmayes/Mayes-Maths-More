@@ -176,6 +176,30 @@
   };
 
   // ---------- arrays: rows of dots ----------
+  // ---------- sharing counters onto plates, one at a time, round and round ----------
+  D.share = function (total, groups, names, say) {
+    var r = 10, st = 25, pw = 136, gap = 18, pad = 14, cols = groups <= 3 ? groups : groups === 4 ? 2 : 3, W = pad * 2 + Math.max(cols * pw + (cols - 1) * gap, 10 * st + 30), each = total / groups;
+    var pileRows = Math.ceil(total / 10), pileH = 38 + pileRows * st, py0 = pileH + 18, rows = Math.max(2, Math.ceil(each / 5)), ph = 22 + rows * st, band = ph + 60, plateRows = Math.ceil(groups / cols);
+    var rowW = function (rw) { var inRow = Math.min(cols, groups - rw * cols); return inRow * pw + (inRow - 1) * gap; }, PX = function (g) { var rw = Math.floor(g / cols); return W / 2 - rowW(rw) / 2 + (g % cols) * (pw + gap); }, PY = function (g) { return py0 + Math.floor(g / cols) * band; };
+    var t0 = 1.4, dt = total <= 12 ? 0.7 : 0.45, tEnd = t0 + total * dt, T = tEnd + 3.4, b = '';
+    b += rect(pad, 6, W - pad * 2, pileH - 4, { fill: '#f6efe0', stroke: '#e2d6bd', w: 1.5, rx: 14 }) + t(pad + 12, 22, 'To share: ' + total, { size: 13, anchor: 'start', fill: C.soft, weight: 'bold' });
+    for (var g = 0; g < groups; g++) {
+      var px = PX(g), py = PY(g);
+      b += rect(px, py, pw, ph, { fill: '#fff', stroke: '#b9c9c4', w: 2.5, rx: 22 }) + t(px + pw / 2, py + ph + 20, names[g], { size: 15, weight: 'bold' });
+      b += show(T, tEnd + 0.2, t(px + pw / 2, py + ph + 42, String(each), { size: 18, weight: 'bold', fill: C.leaf }));
+    }
+    var x0 = W / 2 - (Math.min(10, total) - 1) * st / 2;
+    for (var k = 0; k < total; k++) {
+      var sx = x0 + (k % 10) * st, sy = 48 + Math.floor(k / 10) * st, gg = k % groups, slot = Math.floor(k / groups);
+      var pX = PX(gg) + pw / 2 - 2 * st + (slot % 5) * st, pY = PY(gg) + 22 + Math.floor(slot / 5) * st, tk = t0 + k * dt;
+      // the last counter in the pile goes first, so the pile empties from the end
+      var src = total - 1 - k, ssx = x0 + (src % 10) * st, ssy = 48 + Math.floor(src / 10) * st;
+      b += move(T, [[0, ssx, ssy], [tk, ssx, ssy], [tk + 0.35, pX, pY], [T - 0.3, pX, pY], [T, ssx, ssy]], circle(0, 0, r, { fill: '#ffc94a', stroke: '#b8860b', w: 2 }));
+    }
+    var bottom = py0 + (plateRows - 1) * band + ph;
+    b += show(T, tEnd + 0.2, t(W / 2, bottom + 74, say || (total + ' shared into ' + groups + ' is ' + each + ' each.'), { size: 19, weight: 'bold', fill: C.leaf }));
+    return svg(W, bottom + 90, b);
+  };
   D.array = function (r, c) {
     var S = 34, x0 = 40, y0 = 30, T = 1.5 + r * 0.7 + 3, b = '', i, j;
     for (i = 0; i < r; i++) { var row = ''; for (j = 0; j < c; j++) row += circle(x0 + j * S + S / 2, y0 + i * S + S / 2, 11, { fill: [C.sky, C.berry, C.leaf, C.amber, C.plum][i % 5] });
