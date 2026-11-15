@@ -78,11 +78,27 @@
       ['paper', 'region', 'id', 'track'].forEach(function (k) { if (key(t[k])) x[k] = t[k]; });
       return x;
     });
-    o.mtc = list(c.mtc, 2000).filter(function (t) { return t && typeof t === 'object'; }).map(function (t) { return { date: num(t.date, 0, 4e12, 0), year: int(t.year, 1, 11, 4), score: int(t.score, 0, 25, 0) }; });
+    o.mtc = list(c.mtc, 2000).filter(function (t) { return t && typeof t === 'object'; }).map(function (t) {
+      var x = { date: num(t.date, 0, 4e12, 0), year: int(t.year, 1, 11, 4), score: int(t.score, 0, 25, 0) };
+      // a test on tables the child chose: which tables, and how many questions
+      if (Array.isArray(t.tables)) { x.tables = t.tables.map(function (n) { return int(n, 1, 12, 2); }).filter(function (n, i, a) { return a.indexOf(n) === i; }).slice(0, 12); x.max = int(t.max, 1, 25, 25); }
+      return x;
+    });
+    // the Tables Tree remembers the tables chosen for a test, and whether practice uses the timer
+    if (Array.isArray(c.mtcPick)) o.mtcPick = c.mtcPick.map(function (n) { return int(n, 1, 12, 2); }).filter(function (n, i, a) { return a.indexOf(n) === i; }).slice(0, 12);
+    if (c.mtcTimer === false) o.mtcTimer = false;
     o.days = list(c.days, 4000).filter(function (d) { return typeof d === 'string' && DAY.test(d); });
     ['guards', 'papers', 'escapedYears'].forEach(function (k) { o[k] = {}; keys(c[k]).forEach(function (g) { if (c[k][g] === true) o[k][g] = true; }); });
     // left out when missing, so an older file's totals are worked out by Store.ledger
     if (c.earned && typeof c.earned === 'object') { o.earned = {}; keys(c.earned).filter(function (y) { return /^([1-9]|1[01])$/.test(y); }).forEach(function (y) { var e = c.earned[y] || {}; o.earned[y] = { f: int(e.f, 0, 1e7, 0), a: int(e.a, 0, 1e7, 0) }; }); }
+    // special tasks a grown-up or teacher has set (js/tasks.js)
+    o.tasks = list(c.tasks, 60).filter(function (t) { return t && typeof t === 'object' && key(t.id) && key(t.obj) && (!OMx.objectiveIndex || OMx.objectiveIndex[t.obj]); }).map(function (t) {
+      var x = { id: t.id, obj: t.obj, n: int(t.n, 3, 30, 10), note: txt(t.note, 160), set: num(t.set, 0, 4e12, 0), from: t.from === 'school' ? 'school' : 'home', done: t.done ? num(t.done, 0, 4e12, 0) : null };
+      if (txt(t.by, 40)) x.by = txt(t.by, 40);
+      if (typeof t.due === 'string' && DAY.test(t.due)) x.due = t.due;
+      if (x.done) { x.right = int(t.right, 0, 30, 0); x.total = int(t.total, 1, 30, x.n); }
+      return x;
+    });
     o.finished = {};
     keys(c.finished).filter(function (y) { return /^([1-9]|1[01])$/.test(y); }).forEach(function (y) {
       var e = c.finished[y] || {}, x = {}; if (typeof e.d === 'string' && DAY.test(e.d)) x.d = e.d; if (OMx.BADDIES && own.call(OMx.BADDIES, e.b)) x.b = e.b; o.finished[y] = x;
@@ -179,7 +195,7 @@
       c = cleanChild(c);
       if (!target) {
         if (Store.get(c.id)) c.id = newId();
-        ['owned', 'tests', 'mtc', 'days'].forEach(function (k) { if (!Array.isArray(c[k])) c[k] = []; });
+        ['owned', 'tests', 'mtc', 'days', 'tasks'].forEach(function (k) { if (!Array.isArray(c[k])) c[k] = []; });
         ['progress', 'guards', 'wearing'].forEach(function (k) { if (!c[k] || typeof c[k] !== 'object') c[k] = {}; });
         data.profiles.push(c); Store.save(); return c;
       }
@@ -195,6 +211,9 @@
       var seen = {}; t.tests = (t.tests || []).concat(c.tests || []).filter(function (x) { var k = x.date + '|' + x.kind + '|' + x.score + '/' + x.max; if (seen[k]) return false; seen[k] = 1; return true; }).sort(function (x, y) { return x.date - y.date; });
       seen = {}; t.mtc = (t.mtc || []).concat(c.mtc || []).filter(function (x) { var k = x.date + '|' + x.score; if (seen[k]) return false; seen[k] = 1; return true; });
       t.days = (t.days || []).concat(c.days || []).filter(function (d, i, all) { return all.indexOf(d) === i; }).sort();
+      // special tasks: every task from either side, and a finished one wins over the same task still waiting
+      var tk = {}; (t.tasks || []).concat(c.tasks || []).forEach(function (x) { var y = tk[x.id]; if (!y || (!y.done && x.done)) tk[x.id] = x; });
+      t.tasks = Object.keys(tk).map(function (k) { return tk[k]; }).sort(function (x, y) { return x.set - y.set; });
       t.owned = (t.owned || []).concat(c.owned || []).filter(function (d, i, all) { return all.indexOf(d) === i; });
       ['guards', 'papers', 'escapedYears'].forEach(function (k) { if (c[k]) { t[k] = t[k] || {}; Object.keys(c[k]).forEach(function (g) { if (c[k][g]) t[k][g] = true; }); } });
       // what was earned in each year: the fuller record, as for everything else; the first record of winning a year stands

@@ -113,6 +113,48 @@
     box.onclick = function (e) { var t = e.target.closest('[data-gp]'); if (!t) return; box.remove(); root.inert = false; if (onPick) onPick(t.getAttribute('data-gp')); };
     doc.body.appendChild(box); box.querySelector('button').focus();
   }
+  // what a special task is called: an adventure for the youngest, a challenge in Years 5 and 6, a task from Year 7
+  function taskWord(p) { var t = tier(p); return t === 'pro' ? 'task' : t === 'big' ? 'challenge' : 'adventure'; }
+  function cap(w) { return w.charAt(0).toUpperCase() + w.slice(1); }
+  // the pop-up over the map: each special task with its own Go button; "Later" leaves the gold star on the map
+  App.taskLater = {};
+  function taskPop(p, todo) {
+    var w = taskWord(p), many = todo.length > 1, school = todo[0].from === 'school';
+    var who = function (t) { return t.from === 'school' ? (t.by ? esc(t.by) : 'your teacher') : 'a grown-up'; };
+    var words = '<h2 id="gpTitle">' + (many ? 'Special ' + w + 's!' : 'A special ' + w + '!') + '</h2>' +
+      '<p class="bigtext">' + (many ? 'You have ' + todo.length + ' special ' + w + 's' : (cap(who(todo[0]))) + ' has set you a special ' + w) + (many ? ' waiting for you.' : '.') + '</p>' +
+      '<div class="tpop">' + todo.map(function (t) {
+        var o = OM.objectiveIndex[t.obj];
+        return '<div class="tpop-item"><div><b>' + o.title + '</b><small>' + t.n + ' questions' + (many ? ' · from ' + who(t) : '') + '</small>' + (t.note ? '<p class="tpop-note">“' + esc(t.note) + '”</p>' : '') + '</div>' +
+          '<button class="btn big" data-gp="go:' + t.id + '">' + I('spark', { size: 22 }) + (w === 'task' ? 'Start' : 'Let’s go!') + '</button></div>';
+      }).join('') + '</div>';
+    gentlePop('taskpop', words, [['later', 'Later: look at the map first']], function (pick) {
+      if (pick === 'later') { todo.forEach(function (t) { App.taskLater[t.id] = 1; }); var st = doc.querySelector('.taskstar'); if (st) st.focus(); return; }
+      var t = OM.tasks.get(p, pick.slice(3)); if (t) { firstPracticeToday(); App.go('practice', { id: t.obj, task: t.id }); }
+    });
+    OM.autoSay((many ? 'You have ' + todo.length + ' special ' + w + 's.' : cap(who(todo[0])).replace(/<[^>]*>/g, '') + ' has set you a special ' + w + ': ' + OM.objectiveIndex[todo[0].obj].title + '.') + (todo.length === 1 && todo[0].note ? ' ' + todo[0].note : ''));
+  }
+  // a big gold star where the map has room: as far as possible from every place, the gate, the tree and the chest
+  function starSpot(nodes) {
+    var busy = nodes.concat([[905, 105], [470, 575], [885, 548], [40, 610], [90, 80]]), best = null, bestD = -1;
+    for (var x = 90; x <= 910; x += 20) for (var y = 95; y <= 540; y += 20) {
+      var d = busy.reduce(function (m, n) { var dx = (n[0] - x) * 0.85, dy = n[1] - y; return Math.min(m, Math.sqrt(dx * dx + dy * dy)); }, 1e9);
+      if (d > bestD) { bestD = d; best = [x, y]; }
+    }
+    return best;
+  }
+  function taskStar(at, w, n) {
+    var X = at[0], Y = at[1], pts = [];
+    for (var k = 0; k < 10; k++) { var r = k % 2 ? 26 : 64, a = Math.PI / 5 * k - Math.PI / 2; pts.push((r * Math.cos(a)).toFixed(1) + ' ' + (r * Math.sin(a)).toFixed(1)); }
+    var spark = function (x, y, s, d) { return '<path class="tw" style="animation-delay:' + d + 's" transform="translate(' + x + ' ' + y + ') scale(' + s + ')" d="M0 -10 Q1.5 -1.5 10 0 Q1.5 1.5 0 10 Q-1.5 1.5 -10 0 Q-1.5 -1.5 0 -10Z" fill="#fff8dc"/>'; };
+    return '<g class="node taskstar" data-act="taskpop" tabindex="0" role="button" aria-label="Special ' + w + (n > 1 ? 's' : '') + ': tap to see ' + (n > 1 ? 'them' : 'it') + '">' +
+      '<circle class="halo" cx="' + X + '" cy="' + Y + '" r="120" fill="url(#glowGold)"/>' +
+      '<g transform="translate(' + X + ' ' + Y + ')"><g class="tstar"><path class="ring" d="M' + pts.join(' L') + 'Z" fill="#ffc53d" stroke="#fff4d1" stroke-width="5" stroke-linejoin="round"/>' +
+      '<path d="M' + pts.join(' L') + 'Z" fill="none" stroke="#d99a00" stroke-width="2" stroke-linejoin="round" transform="scale(.72)"/></g>' +
+      spark(-68, -44, 1.4, 0) + spark(70, -34, 1, .7) + spark(56, 52, 1.2, 1.3) + spark(-60, 48, .9, 1.9) + spark(6, -86, 1.1, .4) + '</g>' +
+      (n > 1 ? '<g transform="translate(' + (X + 46) + ' ' + (Y - 46) + ')"><circle r="15" fill="#c0434b" stroke="#fff" stroke-width="3"/><text y="5.5" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="16" font-weight="700" fill="#fff">' + n + '</text></g>' : '') +
+      '<rect x="' + (X - 92) + '" y="' + (Y + 66) + '" width="184" height="32" rx="16" fill="#0e2a2f" fill-opacity=".92"/><text x="' + X + '" y="' + (Y + 87) + '" font-family="Fredoka, sans-serif" font-size="17" font-weight="600" text-anchor="middle" fill="#ffd56b">Special ' + w + (n > 1 ? 's' : '') + '!</text></g>';
+  }
   function firstPracticeToday() {
     var p = App.profile, today = new Date().toISOString().slice(0, 10);
     if (p.lastBonus !== today) { p.lastBonus = today; reward(0, 2, 'first practice today'); }
@@ -355,6 +397,12 @@
     OM.autoSay(setting ? (first ? 'Type your secret code again to check it.' : 'Make up a secret code: three numbers that only you know.') : 'Type your secret code.');
   };
 
+  // the owl colour choices, with Pip at the age for this school year
+  function owlSwatches(sel, year) {
+    return Object.keys(OM.OWL_COLOURS).map(function (c) {
+      return '<label class="sw"><input type="radio" name="colour" value="' + c + '"' + (c === sel ? ' checked' : '') + '>' + OM.owlSVG({ colour: c, size: 54, tier: OM.tierForYear(year) }) + '<span>' + c + '</span></label>';
+    }).join('');
+  }
   Screens.newProfile = function () {
     var years = [];
     for (var y = 1; y <= 11; y++) { var has = !!OM.CURRICULUM['Y' + y]; years.push('<option value="' + y + '"' + (y === 4 ? ' selected' : '') + (has ? '' : ' disabled') + '>Year ' + y + (has ? ' · ' + OM.worldFor(y).name : ' (coming soon)') + '</option>'); }
@@ -365,12 +413,14 @@
       '<fieldset><legend>Choose your animal</legend>' + avatarPicker('otter', 'cat') + '</fieldset>' +
       '<fieldset><legend>Choose the baddie who traps ' + 'Pip' + ' in the wood</legend>' + baddiePicker('cat') + '</fieldset>' +
       '<label>Name your owl tutor<input name="owl" value="Pip" maxlength="16" autocomplete="off"></label>' +
-      '<fieldset><legend>Owl colour</legend><div class="swatches">' + Object.keys(OM.OWL_COLOURS).map(function (c, i) {
-        return '<label class="sw"><input type="radio" name="colour" value="' + c + '"' + (i === 0 ? ' checked' : '') + '>' + OM.owlSVG({ colour: c, size: 54 }) + '<span>' + c + '</span></label>';
-      }).join('') + '</div></fieldset>' +
+      '<fieldset><legend>Owl colour</legend><div class="swatches" id="owlsw">' + owlSwatches('brown', 4) + '</div></fieldset>' +
       '<button class="btn big" type="submit">Start the adventure' + I('next', { size: 22, stroke: 2.5 }) + '</button></form></main>', {});
     var form = doc.getElementById('f');
-    form.addEventListener('change', function (e) { if (e.target.name === 'baddie') syncPickers(form); });
+    form.addEventListener('change', function (e) {
+      if (e.target.name === 'baddie') syncPickers(form);
+      // Pip is drawn at the age that goes with the chosen school year
+      if (e.target.name === 'year') { var ck = form.querySelector('[name="colour"]:checked'); doc.getElementById('owlsw').innerHTML = owlSwatches(ck ? ck.value : 'brown', +e.target.value); }
+    });
     syncPickers(form);
     form.onsubmit = function (e) {
       e.preventDefault();
@@ -444,7 +494,9 @@
     var pipAt = walk ? from : beaten >= N ? GATE : NODES[beaten], older = tier() === 'pro';
     var msg = walk ? (beaten >= N ? (older ? 'Every place cleared. Next stop: ' : 'Hop, hop, hop! On to ') + OM.cert.gateName(yearOf()) + ' to face ' + kingName() + '.' : (older ? regs[beaten - 1].name + ' cleared. On to ' : 'We got past! Hop, hop, hop… on to ') + regs[beaten].name + '!') : escaped() ? 'We did it! Keep practising to fill every topic with stars.' : beaten === 0 ? 'Let’s start at ' + regs[0].name + '. Tap a place on the map to learn and practise.' : beaten >= N ? 'Every guard is beaten! Now face ' + kingName() + ' at the ' + W.gate + '.' : 'You have beaten ' + beaten + ' guard' + (beaten > 1 ? 's' : '') + '. The next place is lit up.';
     function mi(act, icon, title, sub, cls) { return '<button class="mitem ' + (cls || '') + '" data-act="' + act + '"><span class="mi">' + I(icon, { size: 26 }) + '</span><span><b>' + title + '</b><small>' + sub + '</small></span>' + I('next', { size: 20 }) + '</button>'; }
-    var tabs = tablesFor(yearOf()).length > 0;
+    var tabs = tablesFor(yearOf()).length > 0, todo = OM.tasks.open(p);
+    var tw = taskWord(p);
+    if (todo.length && !walk) msg = 'You have ' + (todo.length === 1 ? 'a special ' + tw : todo.length + ' special ' + tw + 's') + '! Tap the gold star on the map.';
     var html = (W.light ? '' : fireflies(14)) + header(W.name, { icon: W.icon }) +
       '<main class="mapwrap"><div class="mapcard"><svg viewBox="0 0 1000 660" class="map" role="group" aria-label="Forest map">' +
       '<defs><radialGradient id="glowGold"><stop offset="0" stop-color="#ffc53d" stop-opacity=".55"/><stop offset="1" stop-color="#ffc53d" stop-opacity="0"/></radialGradient>' +
@@ -467,7 +519,7 @@
       '<path class="ring" d="M845 165V70l20-22 20 22V40h40v30l20-22 20 22v95z" fill="#2b1f33" stroke="' + (beaten >= N ? '#ffc53d' : '#0e2a2f') + '" stroke-width="5" stroke-linejoin="round"/><rect x="882" y="100" width="46" height="65" rx="23" fill="#120d16"/>' +
       '<g transform="translate(875 88)">' + kingSVG(60).replace('<svg ', '<svg x="0" y="0" ') + '</g>' +
       '<rect x="' + (GATE[0] - 80) + '" y="176" width="160" height="30" rx="15" fill="#0e2a2f" fill-opacity=".9"/><text x="' + GATE[0] + '" y="192" font-family="Fredoka, sans-serif" font-size="16" font-weight="600" text-anchor="middle" fill="#fff">' + W.gate + '</text></g>' +
-      nodes + '<g id="pipWalk" transform="translate(' + (pipAt[0] - 56) + ' ' + (pipAt[1] - 124) + ')"><g class="pip-marker"><g class="hop">' + avatar(50, null, 'happy').replace('<svg ', '<svg x="0" y="10" ') + '</g>' + owl('happy', 58).replace('<svg ', '<svg x="48" y="0" ') + '</g></g></svg></div>' +
+      nodes + (todo.length ? taskStar(starSpot(NODES), tw, todo.length) : '') + '<g id="pipWalk" transform="translate(' + (pipAt[0] - 56) + ' ' + (pipAt[1] - 124) + ')"><g class="pip-marker"><g class="hop">' + avatar(50, null, 'happy').replace('<svg ', '<svg x="0" y="10" ') + '</g>' + owl('happy', 58).replace('<svg ', '<svg x="48" y="0" ') + '</g></g></svg></div>' +
       '<div class="mapside"><div class="bubble">' + owl('happy', 64) + '<p>' + msg + '</p></div><nav class="menu" aria-label="More things to do">' +
       mi('mix', 'leaf', 'Daily mix', '10 questions from every topic', 'primary') +
       (tabs ? mi('tables', 'tree', 'Tables Tree', yearOf() === 4 ? 'Times tables check practice' : 'Times tables practice') : '') +
@@ -481,6 +533,7 @@
       '<p class="streak"><span>' + I('leaf', { size: 18 }) + p.days.length + ' day' + (p.days.length === 1 ? '' : 's') + ' practised</span><span>' + I('refresh', { size: 18 }) + p.fixIts + ' brave fixes</span></p></div></main>';
     mount(html, {
       region: function (id) { App.go('region', { id: id }); },
+      taskpop: function () { taskPop(p, OM.tasks.open(p)); },
       tables: function () { App.go('mtcIntro'); }, gate: function () { App.go('gate'); }, mix: function () { firstPracticeToday(); App.go('practice', { mix: true }); },
       shop: function () { App.go('shop'); }, team: function () { App.go('team'); }, help: function () { App.go('help', {}); }, eleven: function () { App.go('eleven'); }, tricks: function () { App.go('region', { id: 'xt' }); }, certs: function () { App.go('certificate', {}); }
     });
@@ -489,6 +542,7 @@
     if (mc && pm && mc.scrollWidth > mc.clientWidth) { var mr = mc.getBoundingClientRect(), pr2 = pm.getBoundingClientRect(); mc.scrollLeft = Math.max(0, pr2.left - mr.left + pr2.width / 2 - mc.clientWidth / 2); }
     root.querySelectorAll('.map .node').forEach(function (n) { n.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); n.dispatchEvent(new MouseEvent('click', { bubbles: true })); } }); });
     if (walk) walkOn(from, to, older, d(full));
+    else if (todo.some(function (t) { return !App.taskLater[t.id]; })) setTimeout(function () { if (root.querySelector('.taskstar')) taskPop(p, todo); }, 450);
   };
   // Pip and the explorer travel along the path from the place just finished to the next one, lighting it as they go.
   // Younger years hop; Years 7 to 11 glide smoothly. With animations off they simply appear at the new place.
@@ -643,7 +697,8 @@
   }
   Screens.practice = function (pr) {
     var p = App.profile, mix = !!pr.mix, rng = OM.makeRng(OM.newSeed()), roundId = OM.newSeed();
-    var st = { n: 0, right: 0, feathers: 0, streak: 0, wrongRun: 0, total: 10 };
+    var task = pr.task ? OM.tasks.get(p, pr.task) : null;
+    var st = { n: 0, right: 0, feathers: 0, streak: 0, wrongRun: 0, total: task ? task.n : 10 };
     var q, ctl, attempt, revealed, objId, prog, seen = {};
     function next() {
       if (st.n >= st.total) return summary();
@@ -665,7 +720,7 @@
     function tally() { return '<span>' + I('feather', { size: 18 }) + st.feathers + ' this round</span><span>' + I('check', { size: 18, stroke: 2.6 }) + st.right + ' right</span>'; }
     function draw() {
       var o = OM.objectiveIndex[objId]; y1 = o.year === 1;
-      mount(header(mix ? 'Daily mix' : 'Practise: ' + o.title, { color: regionOf(o.id).color }) + '<main class="practice">' +
+      mount(header(mix ? 'Daily mix' : (task ? 'Special ' + taskWord(p) + ': ' : 'Practise: ') + o.title, { color: regionOf(o.id).color }) + '<main class="practice">' +
         '<div class="qcard card' + (o.year === 1 ? ' y1' : '') + '"><div class="qmeta"><span class="lvl l' + q.level + '">' + LV(q.level, null, o.tier) + '</span><span>Question ' + st.n + ' of ' + st.total + '</span>' +
         (mix ? '<span class="muted">' + o.title + '</span>' : '') + (q.calc ? '<span class="calcbadge">' + I('calc', { size: 16 }) + 'Calculator allowed</span>' : '') + '<span class="marks">' + q.marks + ' mark' + (q.marks > 1 ? 's' : '') + '</span></div>' +
         '<div class="qprompt" data-speak><div class="qtext">' + q.prompt + '</div>' + speakBtn(q.prompt) + '</div>' + (q.visual ? '<div class="vis-wrap">' + q.visual + '</div>' : '') +
@@ -741,7 +796,7 @@
       },
       next: function () { next(); },
       report: function () { S.report({ date: Date.now(), profile: p.name, gen: q.gen, level: q.level, seed: q.seed, objective: q.objective, prompt: OM.speakable(q.prompt), response: JSON.stringify(ctl.get()) }); toast('Thanks! A grown-up can check this question in the grown-ups’ area.'); },
-      again: function () { App.go('practice', pr, true); }
+      again: function () { App.go('practice', task ? { id: pr.id } : pr, true); }
     };
     function adapt(ok) {
       var o = S.objProgress(p, objId);
@@ -752,6 +807,11 @@
     }
     function summary() {
       var stars = mix ? '' : '<p>Stars for this topic: ' + starsHTML(S.stars(p, pr.id)) + '</p>';
+      if (task) {
+        var fresh = !task.done; OM.tasks.finish(p, task.id, st.right, st.n); S.save();
+        if (fresh) reward(0, 3, 'special ' + taskWord(p) + ' done');
+        stars = '<p class="taskdone">' + I('spark', { size: 22 }) + 'Special ' + taskWord(p) + ' complete! ' + (task.from === 'school' ? 'Send your file back to your teacher so they can see how you did.' : 'A grown-up can see how you did.') + '</p>' + stars;
+      }
       if (st.right >= 8) reward(0, 2, 'great round');
       // 3 stars: offer the next level, which opens the Learn lesson for the next topic here still short of 3 stars, or this place's guard once every topic has 3
       var up = !mix && S.stars(p, pr.id) >= 3 ? nextLevel(pr.id) : null;
@@ -972,63 +1032,146 @@
   };
 
   // ---------- MULTIPLICATION TABLES CHECK ----------
+  // ---------- TABLES TREE ----------
+  // Three ways in: read a table (with read-aloud and a hide-the-answers game), practise a table with or without the
+  // timer, and a timed tables test on the tables the child chooses. A test on every table for the year counts as the
+  // tables check (best score); a test on fewer tables is kept with the tables it used.
+  function tableList(list) { return list.length === 1 ? 'the ' + list[0] + ' times table' : 'the ' + list.join(', ').replace(/, (\d+)$/, ' and $1') + ' times tables'; }
+  function bestCheck(p, y) { return p.mtc.filter(function (t) { return (t.year || 4) === y && !t.tables; }).reduce(function (m, t) { return Math.max(m, t.score); }, -1); }
   Screens.mtcIntro = function () {
-    var p = App.profile, y = yearOf(), tb = tablesFor(y), best = p.mtc.filter(function (t) { return (t.year || 4) === y; }).reduce(function (m, t) { return Math.max(m, t.score); }, -1);
-    mount(header('Tables Tree', { icon: 'tree' }) + '<main class="narrow"><div class="card center">' + owl('think', 100) +
-      (y === 4 ? '<p class="bigtext">In June of Year 4, every child in England takes the <b>Multiplication Tables Check</b>.</p>' +
-        '<p>It has <b>25 questions</b> from the 2 to 12 times tables. You have <b>6 seconds</b> for each one, with a 3-second pause in between. It is marked automatically: 1 mark for each correct answer.</p>'
-        : '<p class="bigtext">Quick-fire times tables, just like the check every child takes in Year 4.</p><p><b>25 questions</b> from the ' + tb.join(', ').replace(/, (\d+)$/, ' and $1') + ' times tables. You have <b>' + (y <= 3 ? 9 : 6) + ' seconds</b> for each one.</p>') +
-      (best >= 0 ? '<p>Your best score: <b>' + best + '/25</b></p>' : '') +
-      '<button class="btn big" data-act="go">' + I('play', { size: 22 }) + 'Take a practice check</button></div>' +
-      '<div class="card"><h3>Practise one table</h3><p class="muted">12 questions from one table, still 6 seconds each.</p><div class="tables">' +
-      tb.map(function (t) { return '<button class="btn small" data-act="table" data-arg="' + t + '">× ' + t + '</button>'; }).join('') + '</div></div></main>', {
-      go: function () { App.go('mtc', {}); }, table: function (t) { App.go('mtc', { table: +t }); }
+    var p = App.profile, y = yearOf(), tb = tablesFor(y), best = bestCheck(p, y), secs = y <= 3 ? 9 : 6;
+    var pick = (p.mtcPick || []).filter(function (t) { return tb.indexOf(t) >= 0; });
+    if (!pick.length) pick = tb.slice();
+    var timed = p.mtcTimer !== false;
+    function chips() { return tb.map(function (t) { var on = pick.indexOf(t) >= 0; return '<button class="tchip' + (on ? ' on' : '') + '" data-act="pick" data-arg="' + t + '" aria-pressed="' + on + '">× ' + t + '</button>'; }).join(''); }
+    function testWords() {
+      var all = pick.length === tb.length;
+      return all && y === 4 ? '<b>25 questions</b> from the 2 to 12 times tables, just like the real check.' : '<b>' + (pick.length === 1 ? 12 : 25) + ' questions</b> from ' + tableList(pick) + '.';
+    }
+    mount(header('Tables Tree', { icon: 'tree' }) + '<main class="tabletree">' +
+      '<div class="card center">' + owl('think', 90) +
+      (y === 4 ? '<p class="bigtext">In June of Year 4, every child in England takes the <b>Multiplication Tables Check</b>.</p><p>It has 25 questions from the 2 to 12 times tables, with <b>6 seconds</b> for each one and a 3-second pause in between.</p>'
+        : '<p class="bigtext">Learn your times tables, practise them, then test yourself.</p>') + '</div>' +
+      // learn, practise and test sit side by side on a wide screen
+      '<div class="ttgrid">' +
+      // 1. read a table
+      '<div class="card"><h3>' + I('book', { size: 22 }) + ' Learn a table</h3><p class="muted">Read a table through, hear it read aloud, then hide the answers and test your memory.</p><div class="tables">' +
+      tb.map(function (t) { return '<button class="btn small ghost" data-act="read" data-arg="' + t + '">× ' + t + '</button>'; }).join('') + '</div></div>' +
+      // 2. practise
+      '<div class="card"><h3>' + I('pencil', { size: 22 }) + ' Practise a table</h3><p class="muted">12 questions from one table. ' + (timed ? 'You have ' + secs + ' seconds for each one.' : 'No timer: take as long as you need, and see each answer straight away.') + '</p>' +
+      '<label class="chk timerchk"><input type="checkbox" id="tmron"' + (timed ? ' checked' : '') + '> Use the timer</label><div class="tables">' +
+      tb.map(function (t) { return '<button class="btn small" data-act="table" data-arg="' + t + '">× ' + t + '</button>'; }).join('') + '</div></div>' +
+      // 3. the test
+      '<div class="card"><h3>' + I('timer', { size: 22 }) + ' Tables test</h3><p class="muted">Choose the tables for your test. Tap a table to put it in or take it out.</p>' +
+      '<div class="tchips" id="tchips">' + chips() + '</div>' +
+      '<div class="row tquick"><button class="link" data-act="pickall">All of them</button><button class="link" data-act="picknone">Clear</button></div>' +
+      '<p id="testwords">' + testWords() + ' You have ' + secs + ' seconds for each one.</p>' +
+      (best >= 0 ? '<p>Your best score on every table: <b>' + best + '/25</b></p>' : '') +
+      '<button class="btn big" data-act="go" id="gotest"' + (pick.length ? '' : ' disabled') + '>' + I('play', { size: 22 }) + 'Start the test</button></div></div></main>', {
+      read: function (t) { App.go('tableRead', { t: +t }); },
+      table: function (t) { App.go('mtc', { table: +t, untimed: !timed }); },
+      go: function () { if (pick.length) App.go('mtc', pick.length === tb.length ? {} : { tables: pick.slice() }); },
+      pick: function (t) { t = +t; var k = pick.indexOf(t); if (k >= 0) pick.splice(k, 1); else { pick.push(t); pick.sort(function (a, b) { return a - b; }); } save(); },
+      pickall: function () { pick = tb.slice(); save(); },
+      picknone: function () { pick = []; save(); }
     });
+    function save() {
+      p.mtcPick = pick.slice(); S.save();
+      doc.getElementById('tchips').innerHTML = chips();
+      doc.getElementById('testwords').innerHTML = pick.length ? testWords() + ' You have ' + secs + ' seconds for each one.' : 'Choose at least one table.';
+      doc.getElementById('gotest').disabled = !pick.length;
+    }
+    doc.getElementById('tmron').onchange = function (e) { p.mtcTimer = e.target.checked; S.save(); App.go('mtcIntro', {}, true); };
+  };
+  // one table, read through: every fact, counting in steps, read aloud, and a hide-the-answers game
+  Screens.tableRead = function (pr) {
+    var t = pr.t, tb = tablesFor(yearOf()), k = tb.indexOf(t), hide = !!pr.hide, shown = pr.shown || {};
+    var spoken = function (a) { return a + ' times ' + t + ' is ' + a * t + '.'; };
+    var rows = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (a) {
+      var ans = hide && !shown[a] ? '<button class="tr-hid" data-act="show" data-arg="' + a + '" aria-label="Show ' + a + ' times ' + t + '">?</button>' : '<b class="tr-ans">' + a * t + '</b>';
+      return '<li><span class="tr-sum">' + a + ' × ' + t + ' =</span>' + ans + '<span class="tr-dots" aria-hidden="true">' + new Array(a + 1).join('<i></i>') + '</span>' +
+        '<button class="speak mini" data-act="say" data-say="' + spoken(a) + '" aria-label="Read ' + a + ' times ' + t + ' aloud">' + I('playf', { size: 18 }) + '</button></li>';
+    }).join('');
+    var all = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(spoken).join(' ');
+    var count = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (a) { return a * t; });
+    mount(header('The ' + t + ' times table', { icon: 'book' }) + '<main class="narrow tableread">' +
+      '<div class="card"><div class="tr-top"><h2>× ' + t + '</h2><button class="btn small ghost" data-act="say" data-say="' + all + '">' + I('speaker', { size: 20 }) + 'Read it all to me</button></div>' +
+      '<p class="tr-count"><b>Counting in ' + t + 's:</b> ' + (hide ? count.map(function (c, i) { return i < 2 ? c : '…'; }).slice(0, 3).join(', ') : count.join(', ')) + '</p>' +
+      '<label class="chk"><input type="checkbox" id="hideans"' + (hide ? ' checked' : '') + '> Hide the answers (tap a ? to check)</label>' +
+      '<ol class="tr-list">' + rows + '</ol>' +
+      '<p class="small-note">Each row of dots is how many lots of ' + t + '. Tap a row’s play button to hear it.</p></div>' +
+      '<div class="row tr-nav">' + (k > 0 ? '<button class="btn ghost" data-act="go" data-arg="' + tb[k - 1] + '">' + I('back', { size: 20 }) + '× ' + tb[k - 1] + '</button>' : '') +
+      '<button class="btn" data-act="practise">' + I('pencil', { size: 20 }) + 'Practise × ' + t + '</button>' +
+      (k >= 0 && k < tb.length - 1 ? '<button class="btn ghost" data-act="go" data-arg="' + tb[k + 1] + '">× ' + tb[k + 1] + I('next', { size: 20 }) + '</button>' : '') + '</div></main>', {
+      go: function (n) { App.go('tableRead', { t: +n, hide: hide }, true); },
+      show: function (a) { shown[a] = 1; App.go('tableRead', { t: t, hide: true, shown: shown }, true); },
+      practise: function () { App.go('mtc', { table: t, untimed: App.profile.mtcTimer === false }); }
+    });
+    doc.getElementById('hideans').onchange = function (e) { App.go('tableRead', { t: t, hide: e.target.checked }, true); };
   };
   Screens.mtc = function (pr) {
-    var rng = OM.makeRng(OM.newSeed()), qs = [];
+    var rng = OM.makeRng(OM.newSeed()), qs = [], y = yearOf(), untimed = !!pr.untimed;
     if (pr.table) { var bs = rng.shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); qs = bs.map(function (b) { return rng.chance(0.5) ? [pr.table, b] : [b, pr.table]; }); }
-    else { var tb = tablesFor(yearOf()), seen = {}, guard = 0; while (qs.length < 25 && guard++ < 5000) { var pq = yearOf() === 4 ? OM.mtcPair(rng) : [rng.pick(tb), rng.int(yearOf() <= 3 ? 1 : 2, 12)]; if (rng.chance(0.5)) pq.reverse(); var k = pq.join('x'); if (seen[k]) continue; /* never the same sum twice in one check */ seen[k] = 1; qs.push(pq); } }
-    var secs = yearOf() <= 3 ? 9 : 6;
+    else {
+      var tb = pr.tables || tablesFor(y), seen = {}, guard = 0, official = !pr.tables && y === 4;
+      while (qs.length < 25 && guard++ < 5000) {
+        var pq = official ? OM.mtcPair(rng) : [rng.pick(tb), rng.int(y <= 3 ? 1 : 2, 12)];
+        if (rng.chance(0.5)) pq.reverse();
+        var key = pq.join('x');
+        if (seen[key] && guard < 4000) continue; // never the same sum twice in one test, unless there are not enough different ones
+        seen[key] = 1; qs.push(pq);
+      }
+    }
+    var secs = y <= 3 ? 9 : 6, title = pr.table ? '× ' + pr.table + ' table' + (untimed ? ', no timer' : '') : pr.tables ? 'Tables test: ' + pr.tables.map(function (n) { return '× ' + n; }).join(', ') : 'Tables check';
     var i = -1, answers = [], tmr = null, startT = 0;
-    App.cleanup = function () { clearTimeout(tmr); clearInterval(tmr); };
+    App.cleanup = function () { clearTimeout(tmr); clearInterval(tmr); doc.onkeydown = null; };
     function pause() {
       i++;
       if (i >= qs.length) return done();
-      mount(header(pr.table ? '× ' + pr.table + ' table' : 'Tables check') + '<main class="mtc"><p class="muted">Question ' + (i + 1) + ' of ' + qs.length + '</p><div class="mtc-wait">Get ready…</div></main>', {});
+      if (untimed) return ask();
+      mount(header(title) + '<main class="mtc"><p class="muted">Question ' + (i + 1) + ' of ' + qs.length + '</p><div class="mtc-wait">Get ready…</div></main>', {});
       tmr = setTimeout(ask, i === 0 ? 1500 : 3000);
     }
     function ask() {
-      var q = qs[i];
-      mount(header(pr.table ? '× ' + pr.table + ' table' : 'Tables check') + '<main class="mtc"><p class="muted">Question ' + (i + 1) + ' of ' + qs.length + '</p>' +
-        '<div class="mtc-q">' + q[0] + ' × ' + q[1] + ' = <span id="mv" class="mtc-v"></span></div><div class="timebar"><span id="tb"></span></div>' +
+      var q = qs[i], checked = false;
+      // without the timer, each answer is checked straight away: a right one moves on, a wrong one shows the fact first
+      function submit() {
+        if (checked) return;
+        clearInterval(tmr);
+        var v = doc.getElementById('mv'); answers[i] = v ? v.textContent : '';
+        if (!untimed) { doc.onkeydown = null; return pause(); }
+        if (answers[i] === '') return;
+        checked = true;
+        var ok = +answers[i] === q[0] * q[1], fb = doc.getElementById('mfb');
+        if (ok) { fb.className = 'mtc-fb good'; fb.innerHTML = I('check', { size: 26, stroke: 2.8 }) + 'Correct!'; OM.sfx.correct(); tmr = setTimeout(next, 900); }
+        else { fb.className = 'mtc-fb bad'; fb.innerHTML = '<span>' + q[0] + ' × ' + q[1] + ' = <b>' + q[0] * q[1] + '</b></span><button class="btn small" data-act="nextq">Next' + I('next', { size: 18, stroke: 2.5 }) + '</button>'; OM.sfx.wrong(); OM.autoSay(q[0] + ' times ' + q[1] + ' is ' + q[0] * q[1]); }
+      }
+      function next() { clearTimeout(tmr); doc.onkeydown = null; pause(); }
+      mount(header(title) + '<main class="mtc"><p class="muted">Question ' + (i + 1) + ' of ' + qs.length + '</p>' +
+        '<div class="mtc-q">' + q[0] + ' × ' + q[1] + ' = <span id="mv" class="mtc-v"></span></div>' + (untimed ? '<div class="mtc-fb" id="mfb" aria-live="polite"></div>' : '<div class="timebar"><span id="tb"></span></div>') +
         '<div class="mtc-pad">' + ['7', '8', '9', '4', '5', '6', '1', '2', '3', '⌫', '0', '↵'].map(function (k) { return '<button data-act="k" data-arg="' + k + '">' + k + '</button>'; }).join('') + '</div></main>', {
-        k: function (k) { var v = doc.getElementById('mv'); if (k === '⌫') v.textContent = v.textContent.slice(0, -1); else if (k === '↵') submit(); else if (v.textContent.length < 3) v.textContent += k; }
+        k: function (k) { if (checked) { if (k === '↵') next(); return; } var v = doc.getElementById('mv'); if (k === '⌫') v.textContent = v.textContent.slice(0, -1); else if (k === '↵') submit(); else if (v.textContent.length < 3) v.textContent += k; },
+        nextq: next
       });
+      doc.onkeydown = function (e) { var v = doc.getElementById('mv'); if (!v) return; if (checked) { if (e.key === 'Enter') next(); return; } if (/^\d$/.test(e.key) && v.textContent.length < 3) v.textContent += e.key; if (e.key === 'Backspace') v.textContent = v.textContent.slice(0, -1); if (e.key === 'Enter') submit(); };
+      if (untimed) return;
       startT = Date.now();
       var bar = doc.getElementById('tb');
       tmr = setInterval(function () { var f = Math.min(1, (Date.now() - startT) / (secs * 1000)); if (bar) bar.style.width = (100 - f * 100) + '%'; if (f >= 1) submit(); }, 50);
-      doc.onkeydown = function (e) { var v = doc.getElementById('mv'); if (!v) return; if (/^\d$/.test(e.key) && v.textContent.length < 3) v.textContent += e.key; if (e.key === 'Backspace') v.textContent = v.textContent.slice(0, -1); if (e.key === 'Enter') submit(); };
-    }
-    function submit() {
-      clearInterval(tmr); doc.onkeydown = null;
-      var v = doc.getElementById('mv');
-      answers[i] = v ? v.textContent : '';
-      pause();
     }
     function done() {
       doc.onkeydown = null;
       var p = App.profile, score = qs.filter(function (q, k) { return +answers[k] === q[0] * q[1] && answers[k] !== ''; }).length;
-      if (!pr.table) { p.mtc.push({ date: Date.now(), year: yearOf(), score: score }); }
+      if (!pr.table) { var rec = { date: Date.now(), year: y, score: score }; if (pr.tables) { rec.tables = pr.tables.slice(); rec.max = qs.length; } p.mtc.push(rec); }
       var tobj = CUR().tablesObjective;
       if (tobj) qs.forEach(function (q, k) { S.record(p, tobj, 1, +answers[k] === q[0] * q[1]); });
       S.save(); reward(Math.ceil(score / 2));
-      if (!pr.table && score >= 20) { reward(0, 3, 'tables star'); confetti(); }
+      if (!pr.table && !pr.tables && score >= 20) { reward(0, 3, 'tables star'); confetti(); }
       var wrong = qs.map(function (q, k) { return { q: q, a: answers[k] }; }).filter(function (x) { return +x.a !== x.q[0] * x.q[1] || x.a === ''; });
       mount(header('Tables results') + '<main class="narrow"><div class="card center">' + owl(score >= qs.length * 0.8 ? 'cheer' : 'think', 100) +
         '<h2>' + score + ' out of ' + qs.length + '</h2>' + (wrong.length ? '<p>Facts to practise:</p><div class="chips">' + wrong.map(function (x) { return '<span class="chip">' + x.q[0] + ' × ' + x.q[1] + ' = <b>' + x.q[0] * x.q[1] + '</b>' + (x.a ? ' <s>' + esc(x.a) + '</s>' : ' <i>(no answer)</i>') + '</span>'; }).join('') + '</div>' : '<p class="bigtext">Every one right!</p>') +
-        '<div class="row"><button class="btn big" data-act="again">' + I('refresh', { size: 22 }) + 'Go again</button><button class="btn ghost" data-act="back">Back</button></div></div></main>', {
-        again: function () { App.go('mtc', pr, true); }
+        '<div class="row"><button class="btn big" data-act="again">' + I('refresh', { size: 22 }) + 'Go again</button>' + (pr.table ? '<button class="btn ghost" data-act="read">' + I('book', { size: 20 }) + 'Read the × ' + pr.table + ' table</button>' : '') + '<button class="btn ghost" data-act="back">Back</button></div></div></main>', {
+        again: function () { App.go('mtc', pr, true); }, read: function () { App.go('tableRead', { t: pr.table }, true); }
       });
     }
     pause();
@@ -1087,14 +1230,14 @@
   // ---------- CHARACTERS: change your animal, the owl's colour and the baddie at any time ----------
   function owlColourPicker(sel) {
     return '<div class="swatches">' + Object.keys(OM.OWL_COLOURS).map(function (c) {
-      return '<label class="sw"><input type="radio" name="colour" value="' + c + '"' + (c === sel ? ' checked' : '') + '>' + OM.owlSVG({ colour: c, size: 54 }) + '<span>' + c + '</span></label>';
+      return '<label class="sw"><input type="radio" name="colour" value="' + c + '"' + (c === sel ? ' checked' : '') + '>' + OM.owlSVG({ colour: c, size: 54, tier: tier() }) + '<span>' + c + '</span></label>';
     }).join('') + '</div>';
   }
   function lookPicker(p) {
     var own = OM.tierForYear(yearOf(p)), cur = tier(p);
     return '<div class="picker wide">' + OM.TIERS.filter(function (t) { return OM.tierIndex(t.id) <= OM.tierIndex(own); }).map(function (t) {
       return '<label class="pick"><input type="radio" name="look" value="' + t.id + '"' + (t.id === cur ? ' checked' : '') + '>' +
-        OM.animalSVG(p.avatar || 'otter', { size: 62, tier: t.id, real: t.id === 'pro' ? Math.min(1, Math.max(0.2, (yearOf(p) - 6) / 5)) : 0 }) + '<span>' + t.name + (t.id === own ? ' <small class="muted">(Year ' + yearOf(p) + ')</small>' : '') + '</span></label>';
+        '<span class="lookpair">' + OM.animalSVG(p.avatar || 'otter', { size: 62, tier: t.id, real: t.id === 'pro' ? Math.min(1, Math.max(0.2, (yearOf(p) - 6) / 5)) : 0 }) + OM.owlSVG({ size: 46, colour: p.colour, tier: t.id }) + '</span><span>' + t.name + (t.id === own ? ' <small class="muted">(Year ' + yearOf(p) + ')</small>' : '') + '</span></label>';
     }).join('') + '</div>';
   }
   Screens.team = function () {
@@ -1168,6 +1311,7 @@
     var tab = pr.tab || 'progress', ps = S.profiles(), sel = pr.child || (ps[0] && ps[0].id);
     var repN = S.data.reports.length, sections = [
       ['Child settings', [['child', 'Year, text style and code'], ['limits', 'Time limits'], ['move', 'Move a child']]],
+      ['Special tasks', [['tasks', 'Find a topic and set a task']]],
       ['Progress', [['progress', 'Stars and tests'], ['improve', 'Improvement'], ['certs', 'Certificates']]],
       ['Content' + (repN ? ' (' + repN + ')' : ''), [['reports', 'Reported questions (' + repN + ')'], ['review', 'Check the content'], ['about', 'How accuracy is checked']]],
       ['Settings and back-up', [['settings', 'Settings'], ['backup', 'Back-up']]]
@@ -1194,6 +1338,23 @@
           '<p class="small-note">' + (bd ? bd.name + ': ' + bd.papers.length + ' papers of ' + (bd.minutes === 90 ? '1 hour 30 minutes' : '2 hours 15 minutes') + ', ' + bd.marks + ' marks each. ' + bd.papers.filter(function (x) { return !x.calc; }).map(function (x) { return x.name; }).join(', ') + ' is non-calculator. ' : '') +
           'Every board teaches the same content, so this only changes the layout of GCSE practice papers in Years 10 and 11. Ask school which board and tier they use. You can change these at any time.</p></div>'; }
         body += '<div class="card warn"><h3>Remove ' + esc(c.name) + '</h3><p class="small-note">This deletes ' + esc(c.name) + ' and all their progress from this device.</p><button class="btn small ghost" data-act="delp" data-arg="' + c.id + '">Remove ' + esc(c.name) + '</button></div>';
+      }
+    }
+    if (tab === 'tasks') {
+      var kc = S.get(sel);
+      body = picker;
+      if (kc) {
+        var given = (kc.tasks || []).filter(function (t) { return OM.objectiveIndex[t.obj]; }).slice().reverse().slice(0, 15), day = function (t) { return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+        body += '<div class="card"><h3>' + I('spark', { size: 22 }) + ' Special tasks for ' + esc(kc.name) + '</h3>' + (given.length ? '<ul class="tasklist">' + given.map(function (t) {
+          var o = OM.objectiveIndex[t.obj];
+          return '<li class="' + (t.done ? 'done' : 'waiting') + '"><div><b>' + o.title + '</b><small>' + OM.topicPlace(o) + ' · ' + t.n + ' questions' + (t.from === 'school' ? ' · set by ' + (t.by ? esc(t.by) : 'school') : '') + '</small>' + (t.note ? '<small>“' + esc(t.note) + '”</small>' : '') + '</div>' +
+            '<span class="tstate">' + (t.done ? I('check', { size: 18, stroke: 2.6 }) + 'Done ' + day(t.done) + ': ' + t.right + ' out of ' + t.total + ' right first time' : 'Waiting since ' + day(t.set)) + '</span>' +
+            '<button class="btn small ghost" data-act="deltask" data-arg="' + t.id + '" aria-label="Remove this task">Remove</button></li>';
+        }).join('') + '</ul>' : '<p class="small-note">No special tasks yet. Find a topic below and set it as a task: ' + esc(kc.name) + ' will see it at the top of their map, with your note.</p>') + '</div>';
+        body += '<div class="card"><h3>Find a topic</h3><div class="tsearch"><input type="search" id="tq" value="' + esc(pr.q || '') + '" placeholder="For example: fractions, telling the time, year 3 column" aria-label="Search for a topic" autocomplete="off">' +
+          '<select id="ty" aria-label="Which year"><option value="">All years</option>' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].filter(function (y) { return OM.CURRICULUM['Y' + y]; }).map(function (y) { return '<option value="' + y + '"' + (String(pr.y) === String(y) ? ' selected' : '') + '>Year ' + y + '</option>'; }).join('') +
+          (OM.CURRICULUM.YTR ? '<option value="TR"' + (pr.y === 'TR' ? ' selected' : '') + '>Pip’s Trick Box</option>' : '') + (OM.CURRICULUM.YXP ? '<option value="XP"' + (pr.y === 'XP' ? ' selected' : '') + '>11+ Training Camp</option>' : '') + '</select></div>' +
+          '<p class="small-note">Search every topic in every year, the Trick Box shortcuts and the 11+ camp. Any topic can be set, even one from another year.</p><div id="tres" aria-live="polite"></div></div>';
       }
     }
     if (tab === 'limits') {
@@ -1225,7 +1386,7 @@
       var c = S.get(sel);
       body = picker;
       if (c) {
-        var regsC = CUR(c).regions, beaten = regsC.filter(function (r) { return guardBeaten(r, c); }).length, mtcBest = c.mtc.filter(function (t) { return (t.year || 4) === yearOf(c); }).reduce(function (m, t) { return Math.max(m, t.score); }, -1);
+        var regsC = CUR(c).regions, beaten = regsC.filter(function (r) { return guardBeaten(r, c); }).length, mtcBest = c.mtc.filter(function (t) { return (t.year || 4) === yearOf(c) && !t.tables; }).reduce(function (m, t) { return Math.max(m, t.score); }, -1);
         body += '<div class="statgrid"><div><b>' + c.feathers + '</b>feathers</div><div><b>' + c.days.length + '</b>days practised</div><div><b>' + OM.playtime.acornsLeft(c, Date.now()) + '</b>acorns left today</div><div><b>' + beaten + '/' + regsC.length + '</b>guards beaten</div><div><b>' + (mtcBest < 0 ? '–' : mtcBest + '/25') + '</b>best tables check</div><div><b>' + c.fixIts + '</b>mistakes fixed</div></div>';
         body += '<table class="data-table prog"><thead><tr><th>Objective</th><th>Stars</th><th>Correct</th><th>Answered</th><th>Level now</th><th>Last practised</th></tr></thead><tbody>' +
           regsC.map(function (r) {
@@ -1333,9 +1494,47 @@
       sendfile: function (id) { OM.transfer.shareFile(S.childExport(id)).then(function (how) { if (how === 'downloaded') toast('Saved the file. Send it to the other device, then open it there.'); else if (how === 'shared') toast('Sent. Open the file on the other device.'); }); },
       sendqr: function (id) { OM.transfer.showQR(S.childExport(id)).catch(function () { toast('The QR codes could not be made on this device. Use “Share as a file” instead.'); }); },
       scanqr: function () { OM.transfer.scan(function (obj) { OM.transfer.review(obj, function (msg) { toast(msg); App.go('parent', { ok: true, tab: tab, child: sel }, true); }); }); },
+      deltask: function (id) { var kc = S.get(sel); OM.tasks.remove(kc, id); S.save(); App.go('parent', { ok: true, tab: 'tasks', child: sel, q: (doc.getElementById('tq') || {}).value, y: (doc.getElementById('ty') || {}).value }, true); },
+      peek: function (id) { App.go('helpTopic', { id: id }); },
+      pick: function (id, b) {
+        var kc = S.get(sel), row = b.closest('.tres-item'), open = row.querySelector('.tform');
+        root.querySelectorAll('.tform').forEach(function (f) { f.parentNode.removeChild(f); });
+        if (open) return;
+        row.insertAdjacentHTML('beforeend', '<div class="tform"><label>Questions<select class="tn"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label>' +
+          '<label class="tnote">A note for ' + esc(kc.name) + ' (optional)<input class="tnotein" maxlength="120" placeholder="For example: ready for Friday’s test"></label>' +
+          '<button class="btn small" data-act="settask" data-arg="' + id + '">' + I('spark', { size: 18 }) + 'Set for ' + esc(kc.name) + '</button></div>');
+        row.querySelector('.tnotein').focus();
+      },
+      settask: function (id, b) {
+        var kc = S.get(sel), f = b.closest('.tform');
+        OM.tasks.add(kc, id, +f.querySelector('.tn').value, f.querySelector('.tnotein').value.replace(/[<>"`]/g, '').trim(), 'home'); S.save();
+        toast('Set! ' + kc.name + ' will see it at the top of their map.');
+        App.go('parent', { ok: true, tab: 'tasks', child: sel, q: doc.getElementById('tq').value, y: doc.getElementById('ty').value }, true);
+      },
       delp: function (id) { var p = S.get(id); if (G.confirm('Remove ' + p.name + ' and all their progress? This cannot be undone.')) { S.removeProfile(id); App.go('parent', { ok: true, tab: 'child' }, true); } }
     });
     if (tab === 'improve' && OM.bindTrackerTips) OM.bindTrackerTips(root);
+    // the topic search answers as the grown-up types
+    var tq = doc.getElementById('tq'), ty = doc.getElementById('ty'), tres = doc.getElementById('tres');
+    if (tq && tres) {
+      var kid = S.get(sel), ky = yearOf(kid);
+      var showTopics = function () {
+        var words = tq.value.trim(), y = ty.value, list, head;
+        if (!words && !y) {
+          list = CUR(kid).regions.reduce(function (a, r) { return a.concat(r.objectives.filter(function (o) { return OM.objVisible(o, kid); })); }, []).sort(function (a, b) { return S.stars(kid, a.id) - S.stars(kid, b.id); }).slice(0, 8);
+          head = '<p class="tres-head">Ideas for ' + esc(kid.name) + ': Year ' + ky + ' topics with the fewest stars</p>';
+        } else {
+          list = OM.findTopics(words, { year: y || null, near: ky });
+          head = '<p class="tres-head">' + (list.length ? list.length + ' topic' + (list.length === 1 ? '' : 's') + ' found' + (list.length > 30 ? ', showing the best 30' : '') : 'No topics found. Try a shorter word, such as “fraction” or “time”.') + '</p>';
+          list = list.slice(0, 30);
+        }
+        tres.innerHTML = head + list.map(function (o) {
+          return '<div class="tres-item"><div class="tres-main"><div class="tres-name"><b>' + o.title + '</b><small>' + OM.topicPlace(o) + '</small></div>' + starsHTML(S.stars(kid, o.id)) +
+            '<div class="tres-btns"><button class="btn small ghost" data-act="peek" data-arg="' + o.id + '">How it is taught</button><button class="btn small" data-act="pick" data-arg="' + o.id + '">Set as a task</button></div></div></div>';
+        }).join('');
+      };
+      tq.oninput = showTopics; ty.onchange = showTopics; showTopics();
+    }
     var bsel = doc.getElementById('backupsel');
     if (bsel) bsel.onchange = function () { s.backupEvery = bsel.value; S.save(); toast('Saved.'); };
     var ptf = doc.getElementById('ptform');
